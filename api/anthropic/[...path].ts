@@ -1,28 +1,27 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getClerkUserId } from '../_auth.js';
+import { json, pathAfter, readJson, type Handler } from '../_http.js';
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+    return json(405, { error: 'Method not allowed' });
   }
 
   // This spends the server's Anthropic key, so only signed-in users may use it.
   const userId = await getClerkUserId(req);
   if (!userId) {
-    return res.status(401).json({ error: 'Sign in to use AI features.' });
+    return json(401, { error: 'Sign in to use AI features.' });
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: 'ANTHROPIC_API_KEY not configured' });
+    return json(500, { error: 'ANTHROPIC_API_KEY not configured' });
   }
 
   // Extract the path after /api/anthropic/
   // e.g. /api/anthropic/messages → messages
-  const pathSegments = req.query.path;
-  const targetPath = Array.isArray(pathSegments) ? pathSegments.join('/') : pathSegments || 'messages';
+  const targetPath = pathAfter(req, '/api/anthropic/') || 'messages';
   if (targetPath !== 'messages') {
-    return res.status(404).json({ error: 'Not found' });
+    return json(404, { error: 'Not found' });
   }
   const url = `https://api.anthropic.com/v1/${targetPath}`;
 
@@ -34,12 +33,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body: JSON.stringify(req.body),
+      body: JSON.stringify(await readJson(req)),
     });
 
-    const responseBody = await response.text();
-    res.status(response.status).setHeader('content-type', 'application/json').send(responseBody);
+    return new Response(await response.text(), {
+      status: response.status,
+      headers: { 'content-type': 'application/json' },
+    });
   } catch (err) {
-    res.status(500).json({ error: String(err) });
+    return json(500, { error: String(err) });
   }
-}
+};
+
+const handler: Handler = { fetch: handle };
+
+export default handler;

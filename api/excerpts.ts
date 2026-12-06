@@ -1,10 +1,10 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { neon } from '@neondatabase/serverless';
 import crypto from 'crypto';
 import { buildDecomposeQueries } from './_decomposer.js';
 import { readBlob, writeBlob } from './_blob-store.js';
 import { isPage } from './_recomposer.js';
 import { presignPdfGet } from './_r2.js';
+import { json, readJson, type Handler } from './_http.js';
 import type {
   AppUserData as RealAppUserData,
   Connection,
@@ -30,19 +30,20 @@ function getDb() {
 // CORS only governs browsers. Marginalia calls this server-to-server, where no
 // Origin header is sent and nothing enforces these headers, so it needs no
 // entry here; the allowed origin is for ThreadBrain's in-browser calls.
-function setCorsHeaders(req: VercelRequest, res: VercelResponse) {
+function setCorsHeaders(req: Request, res: Response): Response {
   const allowedOrigin = process.env.THREADBRAIN_ORIGIN ?? 'https://threadbrain.app';
-  const origin = req.headers.origin ?? '';
+  const origin = req.headers.get('origin') ?? '';
   if (origin === allowedOrigin) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.headers.set('Access-Control-Allow-Origin', origin);
   }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  res.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  return res;
 }
 
 /** Resolve userId from a personal API key (hashed lookup). Returns userId + keyHash for rate limiting. */
-async function getUserIdFromApiKey(req: VercelRequest): Promise<{ userId: string; keyHash: string } | null> {
-  const authHeader = req.headers.authorization ?? '';
+async function getUserIdFromApiKey(req: Request): Promise<{ userId: string; keyHash: string } | null> {
+  const authHeader = req.headers.get('authorization') ?? '';
   const rawToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   if (!rawToken) return null;
 
@@ -286,26 +287,26 @@ const CONFLICT_ERROR =
   'Could not save: this account is being written to concurrently ' +
   `(gave up after ${MAX_ATTEMPTS} attempts). Nothing was saved. Retry in a moment.`;
 
-function queryParam(req: VercelRequest, name: string): string | null {
-  const v = req.query[name];
-  return typeof v === 'string' && v ? v : null;
+function queryParam(req: Request, name: string): string | null {
+  return new URL(req.url).searchParams.get(name) || null;
 }
 
+type Body = Record<string, unknown>;
+
 /** PATCH ?excerptId= — edit an excerpt's quote, comment or page. */
-async function patchExcerpt(req: VercelRequest, res: VercelResponse, userId: string, excerptId: string) {
-  const body = (req.body ?? {}) as Record<string, unknown>;
+async function patchExcerpt(body: Body, userId: string, excerptId: string): Promise<Response> {
   const { quote, comment, page } = body;
   if (quote === undefined && comment === undefined && page === undefined) {
-    return res.status(400).json({ error: 'Nothing to update: send quote, comment and/or page' });
+    return json(400, { error: 'Nothing to update: send quote, comment and/or page' });
   }
   if (quote !== undefined && (typeof quote !== 'string' || !quote.trim())) {
-    return res.status(400).json({ error: 'quote must be a non-empty string' });
+    return json(400, { error: 'quote must be a non-empty string' });
   }
   if (comment !== undefined && typeof comment !== 'string') {
-    return res.status(400).json({ error: 'comment must be a string' });
+    return json(400, { error: 'comment must be a string' });
   }
   if (page !== undefined && page !== null && !isPage(page)) {
-    return res.status(400).json({ error: 'page must be a positive integer, or null to clear it' });
+    return json(400, { error: 'page must be a positive integer, or null to clear it' });
   }
 
   const result = await guardedWrite(getDb(), userId, (appData, now) => {
@@ -321,15 +322,15 @@ async function patchExcerpt(req: VercelRequest, res: VercelResponse, userId: str
     }
     throw new HttpError(404, 'No excerpt with that id');
   });
-  if (!result) return res.status(409).json({ error: CONFLICT_ERROR });
-  return res.status(200).json(result);
+  if (!result) return json(409, { error: CONFLICT_ERROR });
+  return json(200, result);
 }
 
 /** PATCH ?articleId= — set an article's reading status. */
-async function patchArticle(req: VercelRequest, res: VercelResponse, userId: string, articleId: string) {
-  const { status } = (req.body ?? {}) as Record<string, unknown>;
+async function patchArticle(body: Body, userId: string, articleId: string): Promise<Response> {
+  const { status } = body;
   if (typeof status !== 'string' || !ARTICLE_STATUSES.has(status)) {
-    return res.status(400).json({ error: "status must be one of 'to-read', 'reading', 'done'" });
+    return json(400, { error: "status must be one of 'to-read', 'reading', 'done'" });
   }
 
   const result = await guardedWrite(getDb(), userId, (appData, now) => {
@@ -342,12 +343,12 @@ async function patchArticle(req: VercelRequest, res: VercelResponse, userId: str
     article.updatedAt = now;
     return { articleId: article.id, status: article.status };
   });
-  if (!result) return res.status(409).json({ error: CONFLICT_ERROR });
-  return res.status(200).json(result);
+  if (!result) return json(409, { error: CONFLICT_ERROR });
+  return json(200, result);
 }
 
 /** DELETE ?excerptId= — remove an excerpt. */
-async function deleteExcerpt(res: VercelResponse, userId: string, excerptId: string) {
+async function deleteExcerpt(userId: string, excerptId: string): Promise<Response> {
   const result = await guardedWrite(getDb(), userId, (appData, now) => {
     for (const article of allArticles(appData)) {
       const index = article.excerpts.findIndex((e) => e.id === excerptId);
@@ -363,8 +364,8 @@ async function deleteExcerpt(res: VercelResponse, userId: string, excerptId: str
     }
     throw new HttpError(404, 'No excerpt with that id');
   });
-  if (!result) return res.status(409).json({ error: CONFLICT_ERROR });
-  return res.status(200).json(result);
+  if (!result) return json(409, { error: CONFLICT_ERROR });
+  return json(200, result);
 }
 
 /**
@@ -375,25 +376,25 @@ async function deleteExcerpt(res: VercelResponse, userId: string, excerptId: str
  * returned rather than duplicated, and connecting to a question moves a
  * Not-started question to Exploring.
  */
-async function connectExcerpt(req: VercelRequest, res: VercelResponse, userId: string) {
-  const { excerptId, toType, toId, relation, because } = (req.body ?? {}) as Record<string, unknown>;
+async function connectExcerpt(body: Body, userId: string): Promise<Response> {
+  const { excerptId, toType, toId, relation, because } = body;
   if (typeof excerptId !== 'string' || !excerptId) {
-    return res.status(400).json({ error: 'excerptId is required' });
+    return json(400, { error: 'excerptId is required' });
   }
   if (!isConnectionNodeType(toType)) {
-    return res.status(400).json({ error: `toType must be one of ${CONNECTION_NODE_TYPES.join(', ')}` });
+    return json(400, { error: `toType must be one of ${CONNECTION_NODE_TYPES.join(', ')}` });
   }
   if (typeof toId !== 'string' || !toId) {
-    return res.status(400).json({ error: 'toId is required' });
+    return json(400, { error: 'toId is required' });
   }
   if (toId === excerptId) {
-    return res.status(400).json({ error: 'A connection needs two different items' });
+    return json(400, { error: 'A connection needs two different items' });
   }
   if (!isConnectionRelation(relation)) {
-    return res.status(400).json({ error: `relation must be one of ${CONNECTION_RELATIONS.join(', ')}` });
+    return json(400, { error: `relation must be one of ${CONNECTION_RELATIONS.join(', ')}` });
   }
   if (typeof because !== 'string' || !because.trim()) {
-    return res.status(400).json({ error: 'because is required: the reason for the connection' });
+    return json(400, { error: 'because is required: the reason for the connection' });
   }
 
   const result = await guardedWrite(getDb(), userId, (appData, now) => {
@@ -424,30 +425,28 @@ async function connectExcerpt(req: VercelRequest, res: VercelResponse, userId: s
     const questionStarted = toType === 'question' ? startQuestion(project, toId) : false;
     return { connection, created: true, questionStarted };
   });
-  if (!result) return res.status(409).json({ error: CONFLICT_ERROR });
-  return res.status(200).json(result);
+  if (!result) return json(409, { error: CONFLICT_ERROR });
+  return json(200, result);
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  setCorsHeaders(req, res);
-
+const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
-    return res.status(204).end();
+    return new Response(null, { status: 204 });
   }
 
-  if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method ?? '')) {
-    return res.status(405).json({ error: 'Method not allowed' });
+  if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
+    return json(405, { error: 'Method not allowed' });
   }
 
   const authResult = await getUserIdFromApiKey(req);
   if (!authResult) {
-    return res.status(401).json({ error: 'Unauthorized' });
+    return json(401, { error: 'Unauthorized' });
   }
   const { userId, keyHash } = authResult;
 
   const withinLimit = await checkRateLimit(keyHash);
   if (!withinLimit) {
-    return res.status(429).json({ error: 'Rate limit exceeded. Max 500 requests per hour.' });
+    return json(429, { error: 'Rate limit exceeded. Max 500 requests per hour.' });
   }
 
   // GET: the active project's articles (or ?projectId='s), enough to populate
@@ -462,7 +461,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const sql = getDb();
       const snapshot = await readBlob(sql, userId);
       if (!snapshot) {
-        return res.status(404).json({ error: 'No app data found for this user' });
+        return json(404, { error: 'No app data found for this user' });
       }
       const appData = snapshot.data as unknown as AppUserData;
 
@@ -479,9 +478,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ? liveProjects(appData).flatMap((p) => (p.library ?? []).map((article) => ({ projectId: p.id, article })))
             : allArticles(appData).map((article) => ({ projectId: null, article }));
         const found = candidates.find((c) => c.article.id === articleId);
-        if (!found) return res.status(404).json({ error: 'No article with that id' });
+        if (!found) return json(404, { error: 'No article with that id' });
         const { article } = found;
-        return res.status(200).json({
+        return json(200, {
           articleId: article.id,
           projectId: found.projectId,
           ...(await articleSummary(article)),
@@ -499,7 +498,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         id: a.id,
         ...(await articleSummary(a)),
       })));
-      return res.status(200).json({
+      return json(200, {
         project: project ? { id: project.id, name: project.name ?? 'Untitled' } : null,
         articles,
         // Every project, so a caller can offer a choice and pass ?projectId=.
@@ -519,74 +518,77 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         })),
       });
     } catch (err) {
-      if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+      if (err instanceof HttpError) return json(err.status, { error: err.message });
       console.error('Excerpts GET error:', err);
-      return res.status(500).json({ error: String(err) });
+      return json(500, { error: String(err) });
     }
   }
+
+  const rawBody = await readJson(req);
+  const body: Body = rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? (rawBody as Body) : {};
 
   if (req.method === 'PATCH' || req.method === 'DELETE') {
     const excerptId = queryParam(req, 'excerptId');
     const articleId = queryParam(req, 'articleId');
     try {
       if (req.method === 'DELETE') {
-        if (!excerptId) return res.status(400).json({ error: 'excerptId query parameter is required' });
-        return await deleteExcerpt(res, userId, excerptId);
+        if (!excerptId) return json(400, { error: 'excerptId query parameter is required' });
+        return await deleteExcerpt(userId, excerptId);
       }
       if (excerptId && articleId) {
-        return res.status(400).json({ error: 'Send excerptId or articleId, not both' });
+        return json(400, { error: 'Send excerptId or articleId, not both' });
       }
-      if (excerptId) return await patchExcerpt(req, res, userId, excerptId);
-      if (articleId) return await patchArticle(req, res, userId, articleId);
-      return res.status(400).json({ error: 'excerptId or articleId query parameter is required' });
+      if (excerptId) return await patchExcerpt(body, userId, excerptId);
+      if (articleId) return await patchArticle(body, userId, articleId);
+      return json(400, { error: 'excerptId or articleId query parameter is required' });
     } catch (err) {
-      if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+      if (err instanceof HttpError) return json(err.status, { error: err.message });
       console.error(`Excerpts ${req.method} error:`, err);
-      return res.status(500).json({ error: String(err) });
+      return json(500, { error: String(err) });
     }
   }
 
   const action = queryParam(req, 'action');
   if (action) {
-    if (action !== 'connect') return res.status(400).json({ error: 'Unknown action' });
+    if (action !== 'connect') return json(400, { error: 'Unknown action' });
     try {
-      return await connectExcerpt(req, res, userId);
+      return await connectExcerpt(body, userId);
     } catch (err) {
-      if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+      if (err instanceof HttpError) return json(err.status, { error: err.message });
       console.error('Excerpts connect error:', err);
-      return res.status(500).json({ error: String(err) });
+      return json(500, { error: String(err) });
     }
   }
 
   // Support single object or array of up to 50 items
-  const isBatch = Array.isArray(req.body);
+  const isBatch = Array.isArray(rawBody);
   const items: Array<{
     quote: unknown; comment: unknown; articleTitle: unknown;
     articleDoi: unknown; articleUrl: unknown; articleId: unknown; page: unknown; client: unknown;
-  }> = isBatch ? req.body : [req.body ?? {}];
+  }> = isBatch ? rawBody : [body];
 
   if (isBatch && items.length > 50) {
-    return res.status(400).json({ error: 'Batch limit is 50 items per request' });
+    return json(400, { error: 'Batch limit is 50 items per request' });
   }
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (!item.quote || typeof item.quote !== 'string') {
-      return res.status(400).json({ error: `Item ${i}: quote is required` });
+      return json(400, { error: `Item ${i}: quote is required` });
     }
     if (item.page !== undefined && item.page !== null && !isPage(item.page)) {
-      return res.status(400).json({ error: `Item ${i}: page must be a positive integer` });
+      return json(400, { error: `Item ${i}: page must be a positive integer` });
     }
     if (item.client !== undefined && !isExcerptClient(item.client)) {
-      return res.status(400).json({ error: `Item ${i}: client must be one of ${EXCERPT_CLIENTS.join(', ')}` });
+      return json(400, { error: `Item ${i}: client must be one of ${EXCERPT_CLIENTS.join(', ')}` });
     }
     if (item.articleId !== undefined && typeof item.articleId !== 'string') {
-      return res.status(400).json({ error: `Item ${i}: articleId must be a string` });
+      return json(400, { error: `Item ${i}: articleId must be a string` });
     }
     // articleTitle is what a new article gets named, so it is only required
     // when no existing article is being targeted by id.
     if (!item.articleId && (!item.articleTitle || typeof item.articleTitle !== 'string')) {
-      return res.status(400).json({ error: `Item ${i}: articleTitle is required unless articleId is given` });
+      return json(400, { error: `Item ${i}: articleTitle is required unless articleId is given` });
     }
   }
 
@@ -678,15 +680,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     });
 
-    if (!results) return res.status(409).json({ error: CONFLICT_ERROR });
+    if (!results) return json(409, { error: CONFLICT_ERROR });
 
     // The relational tables were written inside the same transaction as the
     // blob above — there is no second write to make here, and no window in
     // which the two stores disagree.
-    return res.status(200).json(isBatch ? results : results[0]);
+    return json(200, isBatch ? results : results[0]);
   } catch (err) {
-    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof HttpError) return json(err.status, { error: err.message });
     console.error('Excerpts API error:', err);
-    return res.status(500).json({ error: String(err) });
+    return json(500, { error: String(err) });
   }
-}
+};
+
+// Every response, errors included, carries the CORS headers ThreadBrain's
+// browser calls need.
+const handler: Handler = {
+  fetch: async (req) => setCorsHeaders(req, await handle(req)),
+};
+
+export default handler;

@@ -1,4 +1,4 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { json, type Handler } from './_http.js';
 
 /**
  * The version of the deployment answering this request.
@@ -12,7 +12,13 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * unauthenticated: it reveals a short commit SHA and nothing else, and a stale
  * tab whose session has expired still needs to be told to refresh.
  */
-export default function handler(_req: VercelRequest, res: VercelResponse): void {
-  res.setHeader('Cache-Control', 'no-store, max-age=0');
-  res.status(200).json({ version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev' });
-}
+const handler: Handler = {
+  fetch: () =>
+    json(
+      200,
+      { version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev' },
+      { 'Cache-Control': 'no-store, max-age=0' },
+    ),
+};
+
+export default handler;

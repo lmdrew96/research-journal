@@ -1,7 +1,7 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { neon } from '@neondatabase/serverless';
 import crypto from 'crypto';
 import { getClerkUserId } from './_auth.js';
+import { json, readJson, type Handler } from './_http.js';
 
 function getDb() {
   const url = process.env.DATABASE_URL;
@@ -13,11 +13,11 @@ function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+const handle = async (req: Request): Promise<Response> => {
   try {
     const userId = await getClerkUserId(req);
     if (!userId) {
-      return res.status(401).json({ error: 'Unauthorized' });
+      return json(401, { error: 'Unauthorized' });
     }
 
     const sql = getDb();
@@ -30,14 +30,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         WHERE user_id = ${userId}
         ORDER BY created_at DESC
       `;
-      return res.status(200).json({ keys: rows });
+      return json(200, { keys: rows });
     }
 
     // Create key
     if (req.method === 'POST') {
-      const { name } = req.body ?? {};
+      const { name } = ((await readJson(req)) ?? {}) as { name?: unknown };
       if (!name || typeof name !== 'string') {
-        return res.status(400).json({ error: 'name is required' });
+        return json(400, { error: 'name is required' });
       }
 
       const rawToken = 'rj_' + crypto.randomBytes(32).toString('hex');
@@ -49,23 +49,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         VALUES (${id}, ${userId}, ${keyHash}, ${name})
       `;
 
-      return res.status(200).json({ token: rawToken, id });
+      return json(200, { token: rawToken, id });
     }
 
     // Revoke key
     if (req.method === 'DELETE') {
-      const id = req.query.id as string;
+      const id = new URL(req.url).searchParams.get('id');
       if (!id) {
-        return res.status(400).json({ error: 'id is required' });
+        return json(400, { error: 'id is required' });
       }
 
       await sql`DELETE FROM api_keys WHERE id = ${id} AND user_id = ${userId}`;
-      return res.status(200).json({ ok: true });
+      return json(200, { ok: true });
     }
 
-    return res.status(405).json({ error: 'Method not allowed' });
+    return json(405, { error: 'Method not allowed' });
   } catch (err) {
     console.error('Keys API error:', err);
-    return res.status(500).json({ error: String(err) });
+    return json(500, { error: String(err) });
   }
-}
+};
+
+const handler: Handler = { fetch: handle };
+
+export default handler;

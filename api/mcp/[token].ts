@@ -1,8 +1,8 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { neon } from '@neondatabase/serverless';
 import crypto from 'crypto';
 import { createMcpServer } from '../_mcp/server.js';
+import { json, pathAfter, type Handler } from '../_http.js';
 
 /**
  * ThreadNotes MCP endpoint — Streamable HTTP, one server instance per request.
@@ -31,25 +31,24 @@ async function getUserIdFromToken(token: string): Promise<string | null> {
  * JSON-RPC-shaped error, so a client that failed auth sees a protocol-level
  * message rather than an opaque HTTP status.
  */
-function rpcError(res: VercelResponse, status: number, code: number, message: string) {
-  return res.status(status).json({
-    jsonrpc: '2.0',
-    error: { code, message },
-    id: null,
-  });
-}
+const rpcError = (status: number, code: number, message: string): Response =>
+  json(status, { jsonrpc: '2.0', error: { code, message }, id: null });
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, GET, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version');
-    return res.status(204).end();
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, GET, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version',
+      },
+    });
   }
 
-  const token = Array.isArray(req.query.token) ? req.query.token[0] : req.query.token;
+  const token = pathAfter(req, '/mcp/').split('/')[0];
   if (!token) {
-    return rpcError(res, 400, -32600, 'Missing token in path. Use /mcp/<your-api-key>.');
+    return rpcError(400, -32600, 'Missing token in path. Use /mcp/<your-api-key>.');
   }
 
   let userId: string | null;
@@ -57,12 +56,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     userId = await getUserIdFromToken(token);
   } catch (err) {
     console.error('[api/mcp] Token lookup failed:', err);
-    return rpcError(res, 500, -32603, 'Token lookup failed.');
+    return rpcError(500, -32603, 'Token lookup failed.');
   }
 
   if (!userId) {
     return rpcError(
-      res,
       401,
       -32001,
       'Invalid or revoked API key. Generate a new one in ThreadNotes → Settings → API Keys.',
@@ -72,25 +70,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const server = createMcpServer({ userId });
 
   // Stateless: no session ID, no cross-request state to keep warm between
-  // serverless invocations. enableJsonResponse returns a plain JSON body
-  // instead of an SSE stream, which is what a one-shot function can deliver.
-  const transport = new StreamableHTTPServerTransport({
+  // invocations. enableJsonResponse returns a plain JSON body instead of an
+  // SSE stream, and makes handleRequest resolve only once that body is
+  // complete, so closing both in `finally` cannot cut a response short.
+  const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
 
-  res.on('close', () => {
-    void transport.close();
-    void server.close();
-  });
-
   try {
     await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
+    return await transport.handleRequest(req);
   } catch (err) {
     console.error('[api/mcp] Request failed:', err);
-    if (!res.headersSent) {
-      rpcError(res, 500, -32603, 'Internal server error.');
-    }
+    return rpcError(500, -32603, 'Internal server error.');
+  } finally {
+    void transport.close();
+    void server.close();
   }
-}
+};
+
+const handler: Handler = { fetch: handle };
+
+export default handler;

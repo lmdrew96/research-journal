@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.76.3 — 2026-12-05
+
+- Behind-the-scenes work to get ThreadNotes ready to move to a new host. Nothing you use should change
+
 ## v0.76.2 — 2026-11-06
 
 - Study and source pages now start with the same breathing room at the top as thread pages, instead of the back link sitting flush against the window edge

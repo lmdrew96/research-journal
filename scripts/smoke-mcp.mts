@@ -1,5 +1,5 @@
-// End-to-end smoke test for the HTTP MCP endpoint. Mounts the real Vercel
-// handler (api/mcp/[token].ts) on a local http server and drives it with the
+// End-to-end smoke test for the HTTP MCP endpoint. Mounts the real
+// fetch handler (api/mcp/[token].ts) on a local http server and drives it with the
 // MCP SDK's Streamable HTTP client, against the real Neon database.
 //
 // Usage:
@@ -39,21 +39,20 @@ console.log('minted ephemeral key for user:', userArg);
 
 try {
 
-// Minimal VercelRequest/VercelResponse shim over node's http primitives.
+// Bridge node's http primitives to the handler's fetch(Request) shape.
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url!, 'http://localhost');
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
-  const raw = Buffer.concat(chunks).toString('utf8');
-  (req as any).query = { token: url.pathname.split('/').pop() };
-  (req as any).body = raw ? JSON.parse(raw) : undefined;
-  (res as any).status = (code: number) => { res.statusCode = code; return res; };
-  (res as any).json = (body: unknown) => {
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify(body));
-    return res;
-  };
-  await (handler as any)(req, res);
+  const body = chunks.length ? Buffer.concat(chunks) : undefined;
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) {
+    if (typeof v === 'string') headers.set(k, v);
+  }
+  const response = await handler.fetch(
+    new Request(`http://localhost${req.url}`, { method: req.method, headers, body }),
+  );
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(Buffer.from(await response.arrayBuffer()));
 });
 
 await new Promise<void>((r) => server.listen(0, r));

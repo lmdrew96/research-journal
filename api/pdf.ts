@@ -1,5 +1,5 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getClerkUserId } from './_auth.js';
+import { json, readJson, type Handler } from './_http.js';
 import { SONNET_MODEL } from './_models.js';
 import { MAX_PDF_BYTES, newPdfKey, ownsPdfKey, pdfSize, presignPdfGet, presignPdfPut } from './_r2.js';
 
@@ -169,29 +169,30 @@ Order them most useful first. If no part of the paper bears on the question, ret
 export const findSections = (pdfUrl: string, question: string, why: string): Promise<SectionFinding> =>
   readPdf<SectionFinding>(pdfUrl, sectionsPrompt(question, why), SECTIONS_SCHEMA, 'medium', 'section list');
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+    return json(405, { error: 'Method not allowed' });
   }
 
   const userId = await getClerkUserId(req);
   if (!userId) {
-    return res.status(401).json({ error: 'Sign in to manage PDFs.' });
+    return json(401, { error: 'Sign in to manage PDFs.' });
   }
 
-  const action = req.query.action;
-  const key: unknown = (req.body ?? {}).key;
+  const action = new URL(req.url).searchParams.get('action');
+  const body = ((await readJson(req)) ?? {}) as { key?: unknown; pdfUrl?: unknown; question?: unknown; why?: unknown };
+  const key: unknown = body.key;
 
   try {
     if (action === 'upload-url') {
       const newKey = newPdfKey(userId);
-      return res.status(200).json({ key: newKey, uploadUrl: await presignPdfPut(newKey) });
+      return json(200, { key: newKey, uploadUrl: await presignPdfPut(newKey) });
     }
 
     if (action === 'find-sections') {
-      const { pdfUrl, question, why } = (req.body ?? {}) as { pdfUrl?: unknown; question?: unknown; why?: unknown };
+      const { pdfUrl, question, why } = body;
       if (typeof question !== 'string' || !question.trim()) {
-        return res.status(400).json({ error: 'A research question is required.' });
+        return json(400, { error: 'A research question is required.' });
       }
       const questionWhy = typeof why === 'string' ? why : '';
 
@@ -199,27 +200,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // article's free version, which must be a public https link.
       let url: string;
       if (key !== undefined) {
-        if (!ownsPdfKey(userId, key)) return res.status(403).json({ error: 'Not your PDF' });
+        if (!ownsPdfKey(userId, key)) return json(403, { error: 'Not your PDF' });
         const size = await pdfSize(key);
-        if (size === null) return res.status(404).json({ error: 'The PDF is not in storage. Upload it again.' });
+        if (size === null) return json(404, { error: 'The PDF is not in storage. Upload it again.' });
         if (size > MAX_PDF_BYTES) {
-          return res.status(413).json({ error: 'This PDF is over 32MB, too large for Claude to read.' });
+          return json(413, { error: 'This PDF is over 32MB, too large for Claude to read.' });
         }
         url = await presignPdfGet(key, 600);
       } else if (typeof pdfUrl === 'string' && /^https:\/\//i.test(pdfUrl)) {
         url = pdfUrl;
       } else {
-        return res.status(400).json({ error: 'No full text to read: attach a PDF or find a free version first.' });
+        return json(400, { error: 'No full text to read: attach a PDF or find a free version first.' });
       }
 
       try {
-        return res.status(200).json(await findSections(url, question.trim(), questionWhy));
+        return json(200, await findSections(url, question.trim(), questionWhy));
       } catch (err) {
         // A free-version link is often a publisher's web page rather than a
         // PDF, and Claude rejects it as an unsupported file. That is an
         // expected miss, not a server fault.
         if (key === undefined && err instanceof Error && /\(400\)|\(404\)|\(403\)/.test(err.message)) {
-          return res.status(422).json({
+          return json(422, {
             error:
               "Couldn't read a full text: this paper's free version is a web page, not a PDF Claude can open. " +
               'Attach the PDF to use this, or go by the abstract (AI Summary, Ask the pile).',
@@ -230,27 +231,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action !== 'view-url' && action !== 'extract') {
-      return res.status(404).json({ error: 'Unknown action' });
+      return json(404, { error: 'Unknown action' });
     }
     if (!ownsPdfKey(userId, key)) {
-      return res.status(403).json({ error: 'Not your PDF' });
+      return json(403, { error: 'Not your PDF' });
     }
 
     if (action === 'view-url') {
-      return res.status(200).json({ url: await presignPdfGet(key, 300) });
+      return json(200, { url: await presignPdfGet(key, 300) });
     }
 
     const size = await pdfSize(key);
     if (size === null) {
-      return res.status(404).json({ error: 'The PDF is not in storage. Upload it again.' });
+      return json(404, { error: 'The PDF is not in storage. Upload it again.' });
     }
     if (size > MAX_PDF_BYTES) {
-      return res.status(413).json({ error: 'This PDF is over 32MB, too large for Claude to read.' });
+      return json(413, { error: 'This PDF is over 32MB, too large for Claude to read.' });
     }
     const metadata = await extractMetadata(await presignPdfGet(key, 600));
-    return res.status(200).json({ metadata });
+    return json(200, { metadata });
   } catch (err) {
     console.error(`[api/pdf] ${String(action)} failed:`, err);
-    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+    return json(500, { error: err instanceof Error ? err.message : String(err) });
   }
-}
+};
+
+const handler: Handler = { fetch: handle };
+
+export default handler;

@@ -1,6 +1,6 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { neon } from '@neondatabase/serverless';
 import { getClerkUserId } from './_auth.js';
+import { json, readJson, type Handler } from './_http.js';
 import { buildDecomposeQueries } from './_decomposer.js';
 import { buildRecomposeQueries, assembleAppUserData } from './_recomposer.js';
 import { readBlob, writeBlob, bumpRev, refreshBlobFromRelational, parseIfMatch, REV_FORCE } from './_blob-store.js';
@@ -25,11 +25,11 @@ function getDb() {
   return neon(url);
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+const handle = async (req: Request): Promise<Response> => {
   try {
     const userId = await getClerkUserId(req);
     if (!userId) {
-      return res.status(401).json({ error: 'Unauthorized' });
+      return json(401, { error: 'Unauthorized' });
     }
 
     const sql = getDb();
@@ -38,7 +38,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const snapshot = await readBlob(sql, userId);
       if (!snapshot) {
         console.log('[api/data GET] No data found for userId:', userId);
-        return res.status(404).json({ error: 'No data found' });
+        return json(404, { error: 'No data found' });
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const d = snapshot.data as any;
@@ -48,7 +48,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // the blob row regardless of which copy is served — the relational tables
       // are derived from that same row, so a client that rebases on either one
       // is rebasing on the same revision.
-      res.setHeader('ETag', `"${snapshot.rev}"`);
+      const etag = { ETag: `"${snapshot.rev}"` };
 
       // The relational tables are the source of truth. There is no newer-wins
       // reconciliation any more: every writer commits the blob and the
@@ -77,26 +77,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             );
           }
           console.log('[api/data GET] Serving relational copy (read took', Date.now() - t0, 'ms).');
-          return res.status(200).json({ ...relational, rev: snapshot.rev });
+          return json(200, { ...relational, rev: snapshot.rev }, etag);
         }
       } catch (relErr) {
         console.error('[api/data GET] Relational read failed (non-fatal):', relErr);
       }
 
-      return res.status(200).json({ ...d, rev: snapshot.rev });
+      return json(200, { ...d, rev: snapshot.rev }, etag);
     }
 
     if (req.method === 'PUT') {
-      const data = req.body;
+      const data = await readJson(req);
       if (!data || typeof data !== 'object') {
-        return res.status(400).json({ error: 'Invalid data' });
+        return json(400, { error: 'Invalid data' });
       }
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const blob = data as any;
-      const expectedRev = parseIfMatch(req.headers['if-match']);
+      const ifMatch = req.headers.get('if-match') ?? undefined;
+      const expectedRev = parseIfMatch(ifMatch);
       console.log('[api/data PUT] Writing to Neon. userId:', userId, 'version:', blob?.version, 'articles:', countArticles(blob), 'lastModified:', blob?.lastModified, 'if-match:', expectedRev);
-      if (expectedRev === REV_FORCE && req.headers['if-match'] === undefined) {
+      if (expectedRev === REV_FORCE && ifMatch === undefined) {
         console.warn('[api/data PUT] No If-Match header — client predates the concurrency guard, forcing the write.');
       }
 
@@ -116,7 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           '[api/data PUT] Rejected: stale base. Client had rev', expectedRev,
           'server is at rev', result.current.rev,
         );
-        return res.status(409).json({
+        return json(409, {
           error: 'Stale base revision — the data changed since you last read it.',
           current: { ...result.current.data, rev: result.current.rev },
           rev: result.current.rev,
@@ -127,20 +128,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         '[api/data PUT] Committed. New rev:', result.rev,
         '| relational queries:', decompose.length,
       );
-      res.setHeader('ETag', `"${result.rev}"`);
-
-      return res.status(200).json({ ok: true, rev: result.rev });
+      return json(200, { ok: true, rev: result.rev }, { ETag: `"${result.rev}"` });
     }
 
     // PATCH: a delta. The client sends only the entities it changed, instead of
     // re-uploading the whole document — which used to mean ~1KB per article on
     // every 500ms debounce, regardless of how small the edit was.
     if (req.method === 'PATCH') {
-      const body = req.body as { baseRev?: unknown; ops?: unknown } | null;
+      const body = (await readJson(req)) as { baseRev?: unknown; ops?: unknown } | null;
       const ops = Array.isArray(body?.ops) ? (body!.ops as Op[]) : null;
       const baseRev = typeof body?.baseRev === 'number' ? body.baseRev : null;
       if (!ops || baseRev === null) {
-        return res.status(400).json({ error: 'Expected { baseRev: number, ops: Op[] }' });
+        return json(400, { error: 'Expected { baseRev: number, ops: Op[] }' });
       }
 
       const t0 = Date.now();
@@ -155,7 +154,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const before = assembleAppUserData(results.slice(0, recompose.length));
       if (!before) {
         console.warn('[api/data PATCH] Relational copy not representable — asking the client to PUT.');
-        return res.status(409).json({
+        return json(409, {
           error: 'Relational copy cannot represent this account yet — send a full document.',
           fullSyncRequired: true,
         });
@@ -168,7 +167,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // per-entity writes genuinely conflict. Refuse the batch whole rather
         // than applying the half that resolves.
         console.warn('[api/data PATCH] Stale delta — unresolved:', plan.unresolved.join(', '));
-        return res.status(409).json({
+        return json(409, {
           error: `Delta references entities that no longer exist: ${plan.unresolved.join(', ')}`,
           fullSyncRequired: true,
         });
@@ -180,7 +179,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           '[api/data PATCH] Rejected: stale base. Client had rev', baseRev,
           'server is at rev', applied.current.rev,
         );
-        return res.status(409).json({
+        return json(409, {
           error: 'Stale base revision — the data changed since you last read it.',
           current: { ...applied.current.data, rev: applied.current.rev },
           rev: applied.current.rev,
@@ -201,13 +200,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         '[api/data PATCH] Applied', ops.length, 'op(s) as', plan.queries.length,
         'queries in', Date.now() - t0, 'ms. New rev:', applied.rev,
       );
-      res.setHeader('ETag', `"${applied.rev}"`);
-      return res.status(200).json({ ok: true, rev: applied.rev });
+      return json(200, { ok: true, rev: applied.rev }, { ETag: `"${applied.rev}"` });
     }
 
-    return res.status(405).json({ error: 'Method not allowed' });
+    return json(405, { error: 'Method not allowed' });
   } catch (err) {
     console.error('Data API error:', err);
-    return res.status(500).json({ error: String(err) });
+    return json(500, { error: String(err) });
   }
-}
+};
+
+const handler: Handler = { fetch: handle };
+
+export default handler;
