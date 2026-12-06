@@ -83,7 +83,6 @@ export interface PileSynthesis {
 export async function askThePile(
   question: FlatQuestion,
   linked: LibraryArticle[],
-  token: string | null,
 ): Promise<PileSynthesis> {
   const used = linked.filter(hasMaterial);
   const skipped = linked.filter((a) => !hasMaterial(a));
@@ -107,7 +106,6 @@ export async function askThePile(
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({
       model: SONNET_MODEL,

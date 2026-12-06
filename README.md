@@ -2,7 +2,7 @@
 
 A personal academic research command center. Built by Nae Drew for ChaosLimbă research — designed to be reusable for any project.
 
-**Stack:** React + TypeScript + Vite · Clerk auth · Neon Postgres + localStorage · OpenAlex · Anthropic
+**Stack:** React + TypeScript + Vite · email + password auth (sessions in Upstash Redis) · Neon Postgres + localStorage · OpenAlex · Anthropic
 
 ---
 
@@ -36,7 +36,7 @@ There are two, and the difference matters:
 | Command | Serves | `/api/*` routes |
 |---|---|---|
 | `npm run dev` | Vite only — fast HMR, best for UI work | **No.** Vite serves `api/data.ts` as a static file, so requests get TypeScript source back with a 200 status. |
-| `npm run dev:api` | `vercel dev` — the full app | Yes. Needs the Vercel CLI and a linked project; reads `DATABASE_URL` and the Clerk keys from `.env`. |
+| `npm run dev:api` | `vercel dev` — the full app | Yes. Needs the Vercel CLI and a linked project; reads `DATABASE_URL` and the Upstash keys from `.env`. |
 
 Anything server-backed — Postgres sync, the preferences/view-state round trip,
 `/api/keys`, `/api/excerpts`, the Anthropic proxy, the MCP endpoint — only works
@@ -62,12 +62,12 @@ Run it on its own with `npm run typecheck`. It adds roughly 5 seconds to a build
 
 ### Environment Variables
 
-Production (set in Vercel dashboard):
+Production (Cloudflare Worker secrets):
 
 | Variable | Description |
 |---|---|
-| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk frontend key (`pk_live_...`) |
-| `CLERK_SECRET_KEY` | Clerk backend key for serverless auth middleware |
+| `UPSTASH_REDIS_REST_URL` | ThreadNotes' own Upstash Redis (sessions and sign-in rate limits) |
+| `UPSTASH_REDIS_REST_TOKEN` | Token for that database |
 | `DATABASE_URL` | Neon Postgres connection string |
 | `ANTHROPIC_API_KEY` | Default Anthropic API key (users can override via Settings) |
 

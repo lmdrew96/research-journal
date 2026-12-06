@@ -1,7 +1,7 @@
-import { useUser } from '@clerk/clerk-react';
+import { useSession } from '../hooks/useSession';
 
 export default function AccountsView() {
-  const { user } = useUser();
+  const { account } = useSession();
 
   return (
     <div className="main-inner">
@@ -14,24 +14,14 @@ export default function AccountsView() {
         <h2 className="settings-section-title">Profile</h2>
         <div className="settings-card">
           <div className="settings-row">
-            <span className="settings-label">Name</span>
-            <span className="settings-value">{user?.fullName ?? '—'}</span>
-          </div>
-          <div className="settings-row">
             <span className="settings-label">Email</span>
             <span className="settings-value">
-              {user?.primaryEmailAddress?.emailAddress ?? '—'}
+              {account?.email ?? '—'}
             </span>
           </div>
           <div className="settings-row">
             <span className="settings-label">User ID</span>
-            <span className="settings-value settings-value--mono">{user?.id ?? '—'}</span>
-          </div>
-          <div className="settings-row">
-            <span className="settings-label">Joined</span>
-            <span className="settings-value">
-              {user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}
-            </span>
+            <span className="settings-value settings-value--mono">{account?.id ?? '—'}</span>
           </div>
         </div>
       </div>

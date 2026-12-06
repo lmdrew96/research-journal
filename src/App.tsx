@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth } from '@clerk/clerk-react';
+import { useSession } from './hooks/useSession';
 import type { View } from './types';
 import { UserDataProvider } from './hooks/useUserData';
 import { DemoDataProvider } from './hooks/useDemoData';
@@ -238,24 +238,7 @@ const INITIAL_PATH = window.location.pathname;
 const isDemoMode = INITIAL_PATH.startsWith('/demo');
 
 export default function App() {
-  const { isLoaded, isSignedIn } = useAuth();
-  // Only show the login UI after an effect confirms the user is unauthenticated.
-  // This prevents a one-render Clerk flicker (isLoaded=true, isSignedIn=false)
-  // from rendering <LoginView>, which in production triggers Clerk's hosted
-  // sign-in redirect and breaks the user's current route.
-  const [showLogin, setShowLogin] = useState(false);
-
-  // The setState here is deliberately deferred to an effect — that one-render
-  // delay is the flicker fix described above, so the lint rule's advice (derive
-  // it during render) would reintroduce the bug.
-  useEffect(() => {
-    if (isLoaded && !isSignedIn) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowLogin(true);
-    } else {
-      setShowLogin(false);
-    }
-  }, [isLoaded, isSignedIn]);
+  const { status } = useSession();
 
   if (isDemoMode) {
     return (
@@ -266,23 +249,21 @@ export default function App() {
     );
   }
 
-  if (!isLoaded) return <AppLoading />;
+  if (status === 'loading') return <AppLoading />;
 
   // Landing page — always public, no auth required
   if (INITIAL_PATH === '/') {
     return <LandingView onNavigate={(view) => { window.location.href = viewToPath(view); }} />;
   }
 
-  if (!isSignedIn) {
-    if (!showLogin) return <AppLoading />;
-    // With Clerk's application domain mode, <SignIn> redirects to /login when
-    // rendered at any other URL. So we always navigate there explicitly and only
-    // render the LoginView form when we're already at /login.
+  if (status === 'signed-out') {
+    // Sign-in lives at /login, so a signed-out visit to any app URL lands
+    // there, and signing in goes on to the dashboard.
     if (window.location.pathname !== '/login') {
       window.location.replace('/login');
       return <AppLoading />;
     }
-    return <LoginView redirectUrl="/dashboard" />;
+    return <LoginView />;
   }
 
   return (

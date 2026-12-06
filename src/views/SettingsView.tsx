@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useSession } from '../hooks/useSession';
 import { useUserData } from '../hooks/useUserData';
 import { DENSITY_OPTIONS, MOTION_OPTIONS } from '../lib/preferences';
 import ExportView from './ExportView';
@@ -27,9 +27,8 @@ Content-Type: application/json
 [{ "quote": "...", "articleTitle": "...", ... }, ...]`;
 
 export default function SettingsView() {
-  const { getToken } = useAuth();
   const { preferences, setPreference } = useUserData();
-  const { user } = useUser();
+  const { account } = useSession();
 
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [keysLoading, setKeysLoading] = useState(true);
@@ -47,11 +46,8 @@ export default function SettingsView() {
 
 
   const loadKeys = useCallback(async () => {
-    const token = await getToken();
     try {
-      const res = await fetch('/api/keys', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch('/api/keys');
       if (res.ok) {
         const data = await res.json();
         setKeys(data.keys);
@@ -59,7 +55,7 @@ export default function SettingsView() {
     } finally {
       setKeysLoading(false);
     }
-  }, [getToken]);
+  }, []);
 
   useEffect(() => {
     loadKeys();
@@ -70,13 +66,9 @@ export default function SettingsView() {
     if (!newKeyName.trim() || generating) return;
     setGenerating(true);
     try {
-      const token = await getToken();
       const res = await fetch('/api/keys', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'content-type': 'application/json',
-        },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name: newKeyName.trim() }),
       });
       if (res.ok) {
@@ -93,11 +85,7 @@ export default function SettingsView() {
   async function revokeKey(id: string) {
     setRevoking(id);
     try {
-      const token = await getToken();
-      const res = await fetch(`/api/keys?id=${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch(`/api/keys?id=${id}`, { method: 'DELETE' });
       if (res.ok) {
         setKeys((prev) => prev.filter((k) => k.id !== id));
       }
@@ -139,12 +127,12 @@ export default function SettingsView() {
           <div className="settings-row">
             <span className="settings-label">Email</span>
             <span className="settings-value">
-              {user?.primaryEmailAddress?.emailAddress ?? '—'}
+              {account?.email ?? '—'}
             </span>
           </div>
           <div className="settings-row">
             <span className="settings-label">User ID</span>
-            <span className="settings-value settings-value--mono">{user?.id ?? '—'}</span>
+            <span className="settings-value settings-value--mono">{account?.id ?? '—'}</span>
           </div>
         </div>
       </div>

@@ -22,7 +22,7 @@ Nae has ADHD and uses agentic development — they direct, you build. They are n
 
 ## What This App Is
 
-A personal academic research hub, deployed at Vercel with Clerk auth and Postgres-backed sync. Supports custom themes and questions — not locked to ChaosLimbă.
+A personal academic research hub, with its own email + password auth and Postgres-backed sync. Supports custom themes and questions — not locked to ChaosLimbă.
 
 **Core loop:** Find research questions → search literature → save papers → annotate them → link them back to questions → think more clearly.
 
@@ -48,7 +48,7 @@ A personal academic research hub, deployed at Vercel with Clerk auth and Postgre
 - Connections — typed "because" edges between articles, excerpts, questions, hypotheses, themes and studies ("Connect…" on excerpt cards, articles, questions and hypotheses; directly connected excerpts lead the question page). Endpoints are client ids, not FKs: every delete path cascades them via `api/_connections.ts`
 - Export & backup, at the foot of Settings (markdown export includes sources, excerpts, AI summaries, studies and thoughts)
 - Settings view (API key management, account info)
-- Login/logout via Clerk
+- Login/logout with email + password (`api/_auth.ts`, sessions in Upstash Redis). No sign-up: accounts are made with `scripts/create-account.mts`
 - Dark/light/system theme with toggle
 - SVG icon system (no emoji)
 - MCP server (HTTP connector at `/mcp/<token>`) for Claude integration
@@ -71,7 +71,7 @@ See `docs/vision-and-development-guide.md` for the full roadmap and future ideas
 | Framework | React + TypeScript (Vite) |
 | Styling | Custom CSS via `src/index.css` (CSS variables — use them, don't override) |
 | Storage | Postgres (cross-device sync, via serverless API) + localStorage (cache/fallback) |
-| Auth | Clerk |
+| Auth | Hand-rolled: PBKDF2 passwords in Postgres `users`, opaque sessions in Upstash Redis (HttpOnly cookie) |
 | Academic Search | OpenAlex API (free, no key required) |
 | AI Features | Anthropic API (Claude Haiku) via serverless proxy |
 | Icons | Inline SVG via `src/components/common/Icon.tsx` |
@@ -110,11 +110,11 @@ src/
 │   ├── useSearch.ts               — local search logic
 │   ├── useTheme.ts                — dark/light/system theme
 │   ├── useUserData.tsx            — ALL user data CRUD (context provider)
+│   ├── useSession.tsx             — who is signed in (session cookie via /api/auth)
 │   └── useDemoData.tsx            — read-only demo data
 ├── lib/
 │   ├── storage.ts                 — localStorage read/write + version migration
 │   ├── api.ts                     — serverless API client (Postgres sync)
-│   ├── auth.ts                    — Clerk auth helpers
 │   ├── ids.ts                     — ID generation
 │   └── export-markdown.ts         — markdown export
 ├── services/
@@ -134,12 +134,13 @@ src/
     ├── ManageThemesView.tsx       — create/edit/delete themes and questions
     ├── ManageProjectsView.tsx     — create/edit/delete top-level projects
     ├── SettingsView.tsx           — API key management, account info
-    ├── AccountsView.tsx           — Clerk account management
+    ├── AccountsView.tsx           — account details
     ├── LandingView.tsx            — public landing page at /
-    └── LoginView.tsx              — Clerk login UI
+    └── LoginView.tsx              — email + password sign-in
 
 api/                               — Vercel serverless functions
-├── _auth.ts                       — shared Clerk auth middleware
+├── _auth.ts                       — passwords, sessions, rate limits (getSessionUserId)
+├── auth.ts                        — sign in / sign out / who am I
 ├── data.ts                        — main Postgres sync endpoint (GET/PUT)
 ├── keys.ts                        — API key management (for ThreadBrain integration)
 ├── excerpts.ts                    — ThreadBrain integration endpoint
@@ -343,14 +344,15 @@ Views are controlled via the `View` union type in `types/index.ts` and routed in
 
 ### Anthropic API (AI Features)
 - One server-side key (`ANTHROPIC_API_KEY` env var), not per-user. `/api/keys.ts` and the Settings key UI are for ThreadNotes API keys (ThreadBrain, the MCP, the extension), not Anthropic.
-- Proxied through `/api/anthropic/` — browser never touches the key directly. The proxy requires a Clerk session and forwards only `messages`; it was an open proxy on that key until v0.48.1.
+- Proxied through `/api/anthropic/` — browser never touches the key directly. The proxy requires a signed-in session and forwards only `messages`; it was an open proxy on that key until v0.48.1.
 - Uses Claude Haiku for speed/cost, except PDF metadata extraction, finding sections in a PDF (`api/pdf.ts`) and Ask the pile (`src/services/askThePile.ts`), which use Sonnet 5.5 — whole-PDF reading and cross-paper citation accuracy respectively.
 - Services in `src/services/aiSummary.ts` and `src/services/aiSearchPhrases.ts`.
 
-### Clerk (Auth)
-- Handles login/logout and session management.
-- Auth state used in `App.tsx` to gate views; helpers in `src/lib/auth.ts`.
-- All serverless API routes validate session via `api/_auth.ts`.
+### Auth
+- Email + password, no provider. `api/_auth.ts` (ported from chaoslimba-v2): PBKDF2-SHA256 600k via Web Crypto, accounts in Postgres `users` (raw SQL, outside the Drizzle schema like `api_keys`), opaque session ids in ThreadNotes' own Upstash Redis under `threadnotes:` behind an HttpOnly `SameSite=Lax` cookie.
+- A user's id is their former Clerk user id, because every table and `api_keys` key on it. Keep it that way: a new id is an empty account.
+- No sign-up route, on purpose (it would let anyone spend the Anthropic key). `npx tsx --env-file=.env scripts/create-account.mts --email=… --id=…` creates an account or resets its password, asking for the password at a hidden prompt.
+- `src/hooks/useSession.tsx` holds who is signed in; `App.tsx` gates views on it. Every app route calls `getSessionUserId`. The MCP, extension and ThreadBrain still use API keys, not sessions.
 
 ### Chrome Extension
 - Manifest V3, lives in `extension/` directory.

@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import crypto from 'crypto';
-import { getClerkUserId } from './_auth.js';
+import { getSessionUserId } from './_auth.js';
 import { json, readJson, type Handler } from './_http.js';
 
 function getDb() {
@@ -15,7 +15,7 @@ function hashToken(token: string): string {
 
 const handle = async (req: Request): Promise<Response> => {
   try {
-    const userId = await getClerkUserId(req);
+    const userId = await getSessionUserId(req);
     if (!userId) {
       return json(401, { error: 'Unauthorized' });
     }

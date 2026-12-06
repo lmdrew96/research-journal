@@ -1,4 +1,4 @@
-import { getClerkUserId } from '../_auth.js';
+import { getSessionUserId } from '../_auth.js';
 import { json, pathAfter, readJson, type Handler } from '../_http.js';
 
 const handle = async (req: Request): Promise<Response> => {
@@ -7,7 +7,7 @@ const handle = async (req: Request): Promise<Response> => {
   }
 
   // This spends the server's Anthropic key, so only signed-in users may use it.
-  const userId = await getClerkUserId(req);
+  const userId = await getSessionUserId(req);
   if (!userId) {
     return json(401, { error: 'Sign in to use AI features.' });
   }

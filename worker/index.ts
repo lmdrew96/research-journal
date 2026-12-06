@@ -1,3 +1,4 @@
+import auth from '../api/auth.js';
 import data from '../api/data.js';
 import excerpts from '../api/excerpts.js';
 import keys from '../api/keys.js';
@@ -16,6 +17,7 @@ import { json, type Handler } from '../api/_http.js';
  */
 
 const routes: Record<string, Handler> = {
+  '/api/auth': auth,
   '/api/data': data,
   '/api/excerpts': excerpts,
   '/api/keys': keys,

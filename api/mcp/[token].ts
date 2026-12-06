@@ -19,7 +19,7 @@ function getDb() {
   return neon(url);
 }
 
-/** Resolve the path token to a Clerk user ID via its sha256 hash. */
+/** Resolve the path token to a user id via its sha256 hash. */
 async function getUserIdFromToken(token: string): Promise<string | null> {
   const keyHash = crypto.createHash('sha256').update(token).digest('hex');
   const sql = getDb();

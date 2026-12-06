@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useAuth } from '@clerk/clerk-react';
 import { readableTextVars } from '../lib/tag-color';
 import type { View, QuestionStatus, ArticleStatus, FlatQuestion, ConnectionNodeType } from '../types';
 import { useUserData } from '../hooks/useUserData';
@@ -542,7 +541,6 @@ function AskThePileSection({
   onSaveNote: (content: string) => void;
   themeColor: string;
 }) {
-  const { getToken } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PileSynthesis | null>(null);
@@ -553,7 +551,7 @@ function AskThePileSection({
     setError(null);
     setSaved(false);
     try {
-      setResult(await askThePile(question, linked, await getToken()));
+      setResult(await askThePile(question, linked));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to synthesize the linked papers.');
     } finally {
@@ -636,7 +634,6 @@ function SuggestedSearches({
   onSearch: (phrase: string) => void;
   themeColor: string;
 }) {
-  const { getToken } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -644,7 +641,7 @@ function SuggestedSearches({
     setLoading(true);
     setError(null);
     try {
-      const result = await generateSearchPhrases(question, await getToken());
+      const result = await generateSearchPhrases(question);
       onSave(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate search phrases.');

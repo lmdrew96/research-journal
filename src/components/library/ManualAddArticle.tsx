@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { useAuth } from '@clerk/clerk-react';
 import { useUserData } from '../../hooks/useUserData';
 import {
   findMetadataMatch,
@@ -36,7 +35,6 @@ const PROVIDER_NAME = { openalex: 'OpenAlex', crossref: 'Crossref' } as const;
  */
 export default function ManualAddArticle(): React.ReactElement {
   const { addToLibrary, updateArticle, library } = useUserData();
-  const { getToken } = useAuth();
   const [open, setOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [pdfKey, setPdfKey] = useState<string | null>(null);
@@ -94,12 +92,11 @@ export default function ManualAddArticle(): React.ReactElement {
     setDuplicate(null);
     setPdfStatus('uploading');
     try {
-      const token = await getToken();
-      const key = await uploadPdf(file, token);
+      const key = await uploadPdf(file);
       setPdfKey(key);
       setPdfStatus('reading');
       try {
-        const md = await extractPdfMetadata(key, token);
+        const md = await extractPdfMetadata(key);
         if (md.title) setTitle(md.title);
         if (md.authors.length > 0) setAuthors(md.authors.join('\n'));
         if (md.year) setYear(String(md.year));

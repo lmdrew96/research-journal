@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.77.0 — 2026-12-05
+
+- You now sign in with your email and a password, on ThreadNotes' own sign-in page. Your research, API keys and Claude connector carry over unchanged
+
 ## v0.76.6 — 2026-12-05
 
 - ThreadNotes now runs on a new host. Same address, same data; nothing you use should change

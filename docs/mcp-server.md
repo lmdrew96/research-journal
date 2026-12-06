@@ -35,7 +35,7 @@ Claude's remote-connector UI cannot attach custom headers to an upstream server,
 
 Transport is the MCP SDK's Streamable HTTP in **stateless** mode — one `McpServer` instance per request, no session to keep warm between serverless invocations, and `enableJsonResponse` so a one-shot function can answer with a plain JSON body instead of an SSE stream.
 
-Auth resolves the path token against the `api_keys` table (sha256 of the raw token → Clerk user ID) — the same table that backs the ThreadBrain `/api/excerpts` integration. There is no separate MCP credential.
+Auth resolves the path token against the `api_keys` table (sha256 of the raw token → user id) — the same table that backs the ThreadBrain `/api/excerpts` integration. There is no separate MCP credential.
 
 `DATABASE_URL` lives in Vercel's environment and nowhere else.
 

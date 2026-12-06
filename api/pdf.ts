@@ -1,10 +1,10 @@
-import { getClerkUserId } from './_auth.js';
+import { getSessionUserId } from './_auth.js';
 import { json, readJson, type Handler } from './_http.js';
 import { SONNET_MODEL } from './_models.js';
 import { MAX_PDF_BYTES, newPdfKey, ownsPdfKey, pdfSize, presignPdfGet, presignPdfPut } from './_r2.js';
 
 /**
- * Article PDFs. Every action is POST and needs a Clerk session:
+ * Article PDFs. Every action is POST and needs a signed-in session:
  *
  *   ?action=upload-url  → { key, uploadUrl }  the browser PUTs the file to uploadUrl
  *   ?action=view-url    { key } → { url }     a 5-minute link to open the PDF
@@ -174,7 +174,7 @@ const handle = async (req: Request): Promise<Response> => {
     return json(405, { error: 'Method not allowed' });
   }
 
-  const userId = await getClerkUserId(req);
+  const userId = await getSessionUserId(req);
   if (!userId) {
     return json(401, { error: 'Sign in to manage PDFs.' });
   }

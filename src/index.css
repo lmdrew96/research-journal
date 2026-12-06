@@ -3340,6 +3340,37 @@ textarea.text-input:focus {
 
 .login-card {
   width: 100%;
+  max-width: 400px;
+  padding: 28px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+.login-title {
+  margin: 0 0 20px;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.login-card .text-input {
+  margin-bottom: 14px;
+}
+
+.login-error {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--color-danger);
+}
+
+.login-submit {
+  width: 100%;
+  justify-content: center;
+}
+
+.login-card {
+  width: 100%;
   max-width: 360px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);

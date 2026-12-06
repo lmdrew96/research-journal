@@ -6,7 +6,7 @@ import { createId } from './ids';
 export const STORAGE_KEY = 'research-journal-data';
 export const DRAFT_PREFIX = 'rj-draft-';
 
-// Records which Clerk user the cached blob above was written under, so a second
+// Records which account the cached blob above was written under, so a second
 // account on a shared device is never rendered someone else's research data.
 export const CACHE_OWNER_KEY = 'threadnotes-cache-owner';
 
@@ -398,7 +398,7 @@ export function setCacheOwner(userId: string): void {
 /**
  * Load cached data, but only if it belongs to `userId`.
  *
- * A recorded owner that does not match the current Clerk user means the cache
+ * A recorded owner that does not match the current account means the cache
  * was written by a different account on this device — discard it rather than
  * render it. This covers expired sessions too, which never run the sign-out
  * teardown.

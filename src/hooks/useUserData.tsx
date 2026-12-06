@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef, createContext, useContext } from 'react';
-import { useAuth } from '@clerk/clerk-react';
+import { useSession } from './useSession';
 import type {
   AppUserData,
   Project,
@@ -179,10 +179,10 @@ function getActiveProject(data: AppUserData): Project {
 }
 
 function useUserDataHook() {
-  const { getToken, userId } = useAuth();
+  const userId = useSession().account?.id;
   const { pushUndo } = useUndo();
   // Resolved once, at first render. `ownerChanged` means the cached blob
-  // belonged to a different Clerk user and has been discarded; the mount effect
+  // belonged to a different account and has been discarded; the mount effect
   // reads it to also drop the service worker's /api/data entry.
   const [initialLoad] = useState(() => loadUserDataForOwner(userId));
   const [data, setData] = useState<AppUserData>(initialLoad.data);
@@ -273,7 +273,6 @@ function useUserDataHook() {
    * winning blob keeps both.
    */
   const pushNow = useCallback(async () => {
-    const token = await getToken();
 
     // Falls back to the whole document when the server says a delta cannot be
     // applied — an account whose relational copy is not representable yet, or a
@@ -288,8 +287,8 @@ function useUserDataHook() {
       const carriedOps = opQueueRef.current.length;
 
       const result = useDeltas
-        ? await pushOpsRemote(opQueueRef.current, serverRevRef.current, token)
-        : await pushRemoteData(latestDataRef.current, token, serverRevRef.current);
+        ? await pushOpsRemote(opQueueRef.current, serverRevRef.current)
+        : await pushRemoteData(latestDataRef.current, serverRevRef.current);
 
       if (result.status === 'full-sync-required') {
         console.warn('[sync] Server declined the delta —', result.reason, '— sending the full document.');
@@ -343,7 +342,7 @@ function useUserDataHook() {
     console.error('[sync] Gave up rebasing after', MAX_REBASE_ATTEMPTS, 'attempts.');
     setUnsyncedCount(pendingOpsRef.current.length);
     setSyncStatus('conflict');
-  }, [getToken, recordSyncState]);
+  }, [recordSyncState]);
 
   /**
    * Push right now, skipping the debounce.
@@ -466,8 +465,7 @@ function useUserDataHook() {
         cacheResetDoneRef.current = true;
         await clearDataCache();
       }
-      const token = await getToken();
-      const result = await fetchRemoteData(token);
+      const result = await fetchRemoteData();
       if (cancelled) return;
 
       if (result.status === 'unavailable') {
@@ -513,7 +511,6 @@ function useUserDataHook() {
           recordSyncState();
         } else {
           const local = latestDataRef.current;
-          const token = await getToken();
           console.log(
             '[load] Replaying', restoredOps.length, 'unsent change(s) from a previous session',
             '(made against rev', restoredSync.baseRev + ', server is at rev', result.rev + ').',
@@ -527,7 +524,7 @@ function useUserDataHook() {
           let outcome: 'ok' | 'unavailable' | 'unappliable' = 'unappliable';
           let reason = 'gave up after repeated conflicts';
           for (let attempt = 1; attempt <= MAX_REBASE_ATTEMPTS; attempt++) {
-            const push = await pushOpsRemote(restoredOps, rev, token);
+            const push = await pushOpsRemote(restoredOps, rev);
             if (push.status === 'ok') { outcome = 'ok'; break; }
             if (push.status === 'unavailable') { outcome = 'unavailable'; reason = push.reason; break; }
             if (push.status === 'conflict') { rev = push.rev; continue; }
@@ -537,7 +534,7 @@ function useUserDataHook() {
             // were made — then it is exactly "server + them".
             reason = push.reason;
             if (restoredSync.baseRev !== rev) break;
-            const whole = await pushRemoteData(local, token, rev);
+            const whole = await pushRemoteData(local, rev);
             if (whole.status === 'ok') outcome = 'ok';
             else if (whole.status === 'unavailable') { outcome = 'unavailable'; reason = whole.reason; }
             break;
@@ -564,7 +561,7 @@ function useUserDataHook() {
             console.log('[load] Unsent changes replayed onto the server copy.');
           }
 
-          const fresh = await fetchRemoteData(token);
+          const fresh = await fetchRemoteData();
           if (cancelled) return;
           if (fresh.status === 'ok') {
             serverRevRef.current = fresh.rev;
@@ -585,7 +582,7 @@ function useUserDataHook() {
       }
     })();
     return () => { cancelled = true; };
-  }, [schedulePush, getToken, initialLoad, recordSyncState, restoredSync]);
+  }, [schedulePush, initialLoad, recordSyncState, restoredSync]);
 
   // Re-read localStorage when modified externally (e.g., by the browser extension)
   useEffect(() => {
@@ -620,8 +617,7 @@ function useUserDataHook() {
 
     const runPoll = async () => {
       if (document.visibilityState !== 'visible') return;
-      const token = await getToken();
-      const result = await fetchRemoteData(token);
+      const result = await fetchRemoteData();
       if (result.status !== 'ok') return;
 
       // Revision, not timestamp. The stamps could not distinguish "someone else
@@ -658,7 +654,7 @@ function useUserDataHook() {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [getToken, backendStatus, recordSyncState]); // latestDataRef is a ref (always current); migrateData/saveUserData/fetchRemoteData are module-level stable
+  }, [backendStatus, recordSyncState]); // latestDataRef is a ref (always current); migrateData/saveUserData/fetchRemoteData are module-level stable
 
   // ── Active project ──
 
@@ -2623,9 +2619,7 @@ function useUserDataHook() {
       recordSyncState();
       setUnsyncedCount(0);
       setSyncStatus('saving');
-      const token = await getToken();
-      console.log('[import] Pushing to Neon. Token present:', !!token);
-      const result = await pushRemoteData(newData, token, '*');
+      const result = await pushRemoteData(newData, '*');
       const success = result.status === 'ok';
       console.log('[import] Neon push result:', success ? 'SUCCESS' : 'FAILED');
       if (result.status === 'ok') {
@@ -2646,7 +2640,7 @@ function useUserDataHook() {
       }
       return success;
     },
-    [getToken, recordSyncState]
+    [recordSyncState]
   );
 
   return {

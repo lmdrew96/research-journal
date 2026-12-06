@@ -5,12 +5,11 @@ export type { ExtractedMetadata, RelevantSection, SectionFinding };
 /** Matches the server's limit: the largest PDF Claude can read. */
 export const MAX_PDF_BYTES = 32 * 1024 * 1024;
 
-async function callPdfApi<T>(action: string, token: string | null, body: object = {}): Promise<T> {
+async function callPdfApi<T>(action: string, body: object = {}): Promise<T> {
   const res = await fetch(`/api/pdf?action=${action}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -23,14 +22,14 @@ async function callPdfApi<T>(action: string, token: string | null, body: object 
  * Uploads straight from the browser to R2 through a signed URL, so file size
  * isn't bounded by a serverless request body. Returns the stored key.
  */
-export async function uploadPdf(file: File, token: string | null): Promise<string> {
+export async function uploadPdf(file: File): Promise<string> {
   if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
     throw new Error('That file is not a PDF.');
   }
   if (file.size > MAX_PDF_BYTES) {
     throw new Error('That PDF is over 32MB, the most Claude can read.');
   }
-  const { key, uploadUrl } = await callPdfApi<{ key: string; uploadUrl: string }>('upload-url', token);
+  const { key, uploadUrl } = await callPdfApi<{ key: string; uploadUrl: string }>('upload-url');
   const put = await fetch(uploadUrl, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/pdf' },
@@ -40,8 +39,8 @@ export async function uploadPdf(file: File, token: string | null): Promise<strin
   return key;
 }
 
-export async function extractPdfMetadata(key: string, token: string | null): Promise<ExtractedMetadata> {
-  const { metadata } = await callPdfApi<{ metadata: ExtractedMetadata }>('extract', token, { key });
+export async function extractPdfMetadata(key: string): Promise<ExtractedMetadata> {
+  const { metadata } = await callPdfApi<{ metadata: ExtractedMetadata }>('extract', { key });
   return metadata;
 }
 
@@ -49,10 +48,10 @@ export async function extractPdfMetadata(key: string, token: string | null): Pro
  * Opens a stored PDF in a new tab. The tab is opened before the signed URL is
  * fetched, so a popup blocker sees it as a direct response to the click.
  */
-export async function openPdf(key: string, token: string | null): Promise<void> {
+export async function openPdf(key: string): Promise<void> {
   const tab = window.open('', '_blank');
   try {
-    const { url } = await callPdfApi<{ url: string }>('view-url', token, { key });
+    const { url } = await callPdfApi<{ url: string }>('view-url', { key });
     if (tab) tab.location.href = url;
     else window.location.assign(url);
   } catch (err) {
@@ -68,9 +67,8 @@ export async function openPdf(key: string, token: string | null): Promise<void> 
 export async function findRelevantSections(
   source: { key: string } | { pdfUrl: string },
   question: { q: string; why: string },
-  token: string | null,
 ): Promise<SectionFinding> {
-  return callPdfApi<SectionFinding>('find-sections', token, {
+  return callPdfApi<SectionFinding>('find-sections', {
     ...source,
     question: question.q,
     why: question.why,

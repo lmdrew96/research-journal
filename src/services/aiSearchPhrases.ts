@@ -25,7 +25,6 @@ Rules:
 
 export async function generateSearchPhrases(
   question: FlatQuestion,
-  token: string | null,
 ): Promise<string[]> {
   const prompt = buildPrompt(question);
 
@@ -33,7 +32,6 @@ export async function generateSearchPhrases(
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({
       model: HAIKU_MODEL,

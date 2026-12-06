@@ -61,11 +61,10 @@ const revFrom = (body: unknown): number => {
 const looksLikeJson = (res: Response): boolean =>
   (res.headers.get('content-type') ?? '').toLowerCase().includes('application/json');
 
-export async function fetchRemoteData(token: string | null): Promise<RemoteFetch> {
+export async function fetchRemoteData(): Promise<RemoteFetch> {
   let res: Response;
   try {
     res = await fetch('/api/data', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
   } catch (err) {
     return { status: 'unavailable', reason: `Network error: ${(err as Error).message}` };
@@ -93,7 +92,6 @@ export async function fetchRemoteData(token: string | null): Promise<RemoteFetch
 
 export async function pushRemoteData(
   data: AppUserData,
-  token: string | null,
   baseRev: BaseRev,
 ): Promise<RemotePush> {
   let res: Response;
@@ -106,7 +104,6 @@ export async function pushRemoteData(
         // way to tell a current write from one that would silently erase
         // whatever the MCP or ThreadBrain wrote in the meantime.
         'If-Match': String(baseRev),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(data),
     });
@@ -160,7 +157,6 @@ export type OpsPush =
 export async function pushOpsRemote(
   ops: Op[],
   baseRev: number,
-  token: string | null,
 ): Promise<OpsPush> {
   let res: Response;
   try {
@@ -168,7 +164,6 @@ export async function pushOpsRemote(
       method: 'PATCH',
       headers: {
         'content-type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ baseRev, ops }),
     });

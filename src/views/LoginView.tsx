@@ -1,39 +1,61 @@
-import { SignIn } from '@clerk/clerk-react';
+import { useState, type FormEvent } from 'react';
+import { useSession } from '../hooks/useSession';
 
-interface LoginViewProps {
-  redirectUrl?: string;
-}
+export default function LoginView() {
+  const { signIn } = useSession();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-export default function LoginView({ redirectUrl = '/' }: LoginViewProps) {
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const failure = await signIn(email, password);
+    if (failure) {
+      setError(failure);
+      setBusy(false);
+      return;
+    }
+    // A full load rather than a state change: the app reads its starting
+    // path once, at module load.
+    window.location.replace('/dashboard');
+  };
+
   return (
     <div className="login-page">
-      {/* No heading here on purpose: Clerk's <SignIn> renders its own h1
-          ("Sign in to ThreadNotes", .cl-headerTitle). Adding one gave the page
-          two h1s with identical text — verified in-browser 2026-09-07. */}
-      <SignIn
-        fallbackRedirectUrl={redirectUrl}
-        appearance={{
-          variables: {
-            colorBackground: 'var(--bg-elevated)',
-            colorText: 'var(--text-body)',
-            colorPrimary: 'var(--color-primary)',
-            colorInputBackground: 'var(--bg-input)',
-            colorInputText: 'var(--text-body)',
-            colorTextSecondary: 'var(--text-secondary)',
-            colorTextOnPrimaryBackground: '#ffffff',
-            borderRadius: '8px',
-            fontFamily: 'var(--font-sans)',
-            fontSize: '0.9rem',
-          },
-          elements: {
-            rootBox: { width: '100%', maxWidth: '400px' },
-            card: {
-              boxShadow: 'none',
-              border: '1px solid var(--border-subtle)',
-            },
-          },
-        }}
-      />
+      <form className="login-card" onSubmit={submit}>
+        <h1 className="login-title">Sign in to ThreadNotes</h1>
+        <label className="manage-form-label" htmlFor="login-email">Email</label>
+        <input
+          id="login-email"
+          className="text-input"
+          type="email"
+          autoComplete="username"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <label className="manage-form-label" htmlFor="login-password">Password</label>
+        <input
+          id="login-password"
+          className="text-input"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {error && (
+          <p className="login-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useClerk, useUser } from '@clerk/clerk-react';
+import { useSession } from '../../hooks/useSession';
 import type { View } from '../../types';
 import { useUserData } from '../../hooks/useUserData';
 import { useTheme } from '../../hooks/useTheme';
@@ -41,8 +41,7 @@ const syncLabels: Record<string, string> = {
 export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
   const { statusCounts, totalNotes, data, activeProject, themes, thoughts, library, studies, switchProject, syncStatus, backendStatus, visibleProjects } = useUserData();
   const { preference, cycle } = useTheme();
-  const { signOut } = useClerk();
-  const { user } = useUser();
+  const { account, signOut } = useSession();
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
 
   // The Reframe's five: where your thinking lands, what it is about, the ideas
@@ -233,18 +232,18 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
         >
           v{__APP_SEMVER__} · What's new
         </button>
-        {user && (
+        {account && (
           <div className="sidebar-user">
             <span className="sidebar-user-email">
-              {user.primaryEmailAddress?.emailAddress}
+              {account.email}
             </span>
             <button
               className="sidebar-signout"
               onClick={async () => {
-                // Drop both caches before Clerk redirects, so the next account
-                // on this device cannot be served this user's research data.
+                // Drop both caches before signing out, so the next account on
+                // this device cannot be served this user's research data.
                 await clearCachedUserData();
-                signOut();
+                await signOut();
               }}
             >
               Sign out

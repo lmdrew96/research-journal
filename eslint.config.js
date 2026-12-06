@@ -31,7 +31,7 @@ export default defineConfig([
     rules: {
       'react-refresh/only-export-components': [
         'error',
-        { allowConstantExport: true, allowExportNames: ['useUndo', 'describeItem', 'useUserData', 'UserDataContext'] },
+        { allowConstantExport: true, allowExportNames: ['useUndo', 'describeItem', 'useUserData', 'UserDataContext', 'useSession'] },
       ],
     },
   },

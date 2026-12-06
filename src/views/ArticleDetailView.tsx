@@ -1,5 +1,4 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { useAuth } from '@clerk/clerk-react';
 import type { View, ArticleStatus, Excerpt, ExcerptSource, Provenance } from '../types';
 import { useUserData } from '../hooks/useUserData';
 import { generateSummary } from '../services/aiSummary';
@@ -962,7 +961,6 @@ function ArticlePdfButtons({
   /** 'open' sits in the header; 'attach' lives in the "…" menu. */
   show: 'open' | 'attach';
 }) {
-  const { getToken } = useAuth();
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -971,7 +969,7 @@ function ArticlePdfButtons({
     setUploading(true);
     setError(null);
     try {
-      onAttach(await uploadPdf(file, await getToken()));
+      onAttach(await uploadPdf(file));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed.');
     } finally {
@@ -983,7 +981,7 @@ function ArticlePdfButtons({
     if (!pdfKey) return;
     setError(null);
     try {
-      await openPdf(pdfKey, await getToken());
+      await openPdf(pdfKey);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not open the PDF.');
     }
@@ -1035,7 +1033,6 @@ function AiSummarySection({
   article: import('../types').LibraryArticle;
   onSaveSummary: (summary: string, foundAbstract: string | null) => void;
 }) {
-  const { getToken } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { getAllQuestions } = useUserData();
@@ -1052,7 +1049,7 @@ function AiSummarySection({
     setLoading(true);
     setError(null);
     try {
-      const { summary, foundAbstract } = await generateSummary(article, linkedQuestions, await getToken());
+      const { summary, foundAbstract } = await generateSummary(article, linkedQuestions);
       onSaveSummary(summary, foundAbstract);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate summary.');
@@ -1134,7 +1131,6 @@ function FindSectionsSection({
   article: import('../types').LibraryArticle;
   onAppendNotes: (text: string) => void;
 }) {
-  const { getToken } = useAuth();
   const { getAllQuestions } = useUserData();
   const linked = getAllQuestions().filter((q) => article.linkedQuestions.includes(q.id));
   const [questionId, setQuestionId] = useState<string | null>(null);
@@ -1157,7 +1153,7 @@ function FindSectionsSection({
     setError(null);
     setAppended(false);
     try {
-      const finding = await findRelevantSections(source, { q: question.q, why: question.why }, await getToken());
+      const finding = await findRelevantSections(source, { q: question.q, why: question.why });
       setResult({ finding, question: question.q });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to read the full text.');

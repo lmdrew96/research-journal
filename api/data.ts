@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { getClerkUserId } from './_auth.js';
+import { getSessionUserId } from './_auth.js';
 import { json, readJson, type Handler } from './_http.js';
 import { buildDecomposeQueries } from './_decomposer.js';
 import { buildRecomposeQueries, assembleAppUserData } from './_recomposer.js';
@@ -27,7 +27,7 @@ function getDb() {
 
 const handle = async (req: Request): Promise<Response> => {
   try {
-    const userId = await getClerkUserId(req);
+    const userId = await getSessionUserId(req);
     if (!userId) {
       return json(401, { error: 'Unauthorized' });
     }

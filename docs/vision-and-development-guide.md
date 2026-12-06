@@ -11,7 +11,7 @@
 
 ThreadNotes is a personal academic research command center. It started as a lightweight tool for storing research questions and notes for ChaosLimbă — and has grown into a full research hub where Nae can search peer-reviewed literature, save and annotate articles, link sources directly to research questions, and generate AI-powered summaries.
 
-The app launched as ChaosLimbă-focused but now supports **custom themes and questions**, making it reusable for any research context without a rebuild. It's deployed on Vercel with Clerk auth and Postgres-backed cross-device sync.
+The app launched as ChaosLimbă-focused but now supports **custom themes and questions**, making it reusable for any research context without a rebuild. It runs on Cloudflare Workers with its own email + password auth and Postgres-backed cross-device sync.
 
 ---
 
@@ -71,7 +71,7 @@ The goal is to make "doing research" feel less like archaeology and more like th
 
 ### Phase 5 — Deployment & Auth (Done)
 - Deployed on Vercel
-- Clerk authentication (login/logout, session management)
+- Email + password sign-in (hand-rolled sessions)
 - Postgres-backed cross-device sync via serverless API (`/api/data.ts`)
 - Password-protected demo mode at `/demo` for portfolio use
 - URL-based routing via History API (deep-linkable views)
@@ -99,7 +99,7 @@ The goal is to make "doing research" feel less like archaeology and more like th
 | Framework | React + TypeScript (Vite) |
 | Styling | Custom CSS (`index.css` — CSS variables, no framework) |
 | Storage | Postgres (cross-device, via serverless API) + localStorage (cache/fallback) |
-| Auth | Clerk |
+| Auth | Hand-rolled email + password |
 | Academic Search | OpenAlex API (free, no key) |
 | AI Summaries | Anthropic API (Claude Haiku) via serverless proxy |
 | Icons | Inline SVG (`Icon.tsx`) |

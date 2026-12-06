@@ -93,7 +93,6 @@ export interface SummaryResult {
 export async function generateSummary(
   article: LibraryArticle,
   linkedQuestions: LinkedQuestion[],
-  token: string | null,
 ): Promise<SummaryResult> {
   const abstract = await findAbstract(article);
   if (!abstract) {
@@ -107,7 +106,6 @@ export async function generateSummary(
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({
       model: HAIKU_MODEL,
