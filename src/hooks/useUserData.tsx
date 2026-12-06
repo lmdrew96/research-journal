@@ -2605,7 +2605,11 @@ function useUserDataHook() {
   // absent rather than [] when a project has none, so writes go through
   // withThoughts.
 
-  const thoughts = useMemo(() => activeProject?.thoughts ?? [], [activeProject]);
+  // Pending thoughts (harvested by Coru, not yet kept) live only in the From
+  // Coru tray, so everything else reads `thoughts` without them.
+  const allThoughts = useMemo(() => activeProject?.thoughts ?? [], [activeProject]);
+  const thoughts = useMemo(() => allThoughts.filter((t) => !t.pending), [allThoughts]);
+  const pendingThoughts = useMemo(() => allThoughts.filter((t) => t.pending), [allThoughts]);
 
   const addThought = useCallback(
     (input: {
@@ -2657,6 +2661,25 @@ function useUserDataHook() {
               else delete next.provenance;
             }
             return next;
+          })
+        )
+      );
+    },
+    [persistProject]
+  );
+
+  /** Keeps a tray thought: out of the tray, onto a part of a study. Its origin stays Coru. */
+  const keepThought = useCallback(
+    (thoughtId: string, studyId: string, section: StudySection) => {
+      const now = new Date().toISOString();
+      persistProject((p) =>
+        withThoughts(
+          p,
+          (p.thoughts ?? []).map((t) => {
+            if (t.id !== thoughtId) return t;
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const { pending: _kept, ...rest } = t;
+            return { ...rest, studyId, section, updatedAt: now };
           })
         )
       );
@@ -2841,6 +2864,8 @@ function useUserDataHook() {
     setTargetSessionMinutes,
     // Thoughts
     thoughts,
+    pendingThoughts,
+    keepThought,
     addThought,
     updateThought,
     deleteThought,

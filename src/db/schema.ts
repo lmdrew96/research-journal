@@ -634,6 +634,8 @@ export const thoughts = pgTable(
     studyId: uuid('study_id').references(() => studies.id, { onDelete: 'set null' }),
     // Scratch margin: which part of the study it was jotted under. NULL = none.
     section: text('section'),
+    // From Coru tray: harvested, not yet kept or tossed.
+    pending: boolean('pending').notNull().default(false),
     position: integer('position').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

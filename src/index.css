@@ -5380,6 +5380,107 @@ textarea.text-input:focus {
   cursor: pointer;
 }
 
+/* Study page: the work on the left, meetings and Coru's tray on the right.
+   Stacks on narrow screens, rail last. */
+.study-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 32px;
+  align-items: start;
+}
+
+.study-layout > * {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .study-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.study-rail {
+  display: grid;
+  gap: 14px;
+  padding-top: 24px;
+}
+
+.rail-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+}
+
+.rail-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.rail-sub {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.rail-gentle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.rail-agenda {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.rail-link {
+  justify-self: start;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-link);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.tray-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.tray-item {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  font-size: 13px;
+  color: var(--text-body);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.tray-item:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.tray-actions {
+  display: flex;
+  gap: 8px;
+}
+
 /* Scratch margin: a dashed edge says "not the answer, just thinking". */
 .scratch-margin {
   margin-top: 12px;

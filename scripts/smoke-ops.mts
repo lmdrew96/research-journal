@@ -390,7 +390,7 @@ async function main() {
       studyId: opsStudyId, section: 'measure', createdAt: ts(), updatedAt: ts() },
     { id: thoughtIds[1], text: 'Hale 2005 bias came from anxiety', provenance: 'coru',
       articleIds: otherArticleId ? [otherArticleId] : [], questionIds: [], studyId: null,
-      createdAt: ts(), updatedAt: ts() },
+      pending: true, createdAt: ts(), updatedAt: ts() },
     // Links to things that don't exist are dropped identically on both sides.
     { id: thoughtIds[2], text: 'unthreaded', articleIds: ['no-such-article'], questionIds: ['no-such-q'],
       studyId: 'no-such-study', section: 'step', createdAt: ts(), updatedAt: ts() },
@@ -409,6 +409,8 @@ async function main() {
   check('dead links are dropped, not stored',
     storedThoughts?.[2]?.articleIds.length === 0 && storedThoughts?.[2]?.questionIds.length === 0 &&
       storedThoughts?.[2]?.studyId === null && storedThoughts?.[2]?.provenance === undefined);
+  check('a harvested thought stays pending, and others carry no flag',
+    storedThoughts?.[1]?.pending === true && storedThoughts?.[0]?.pending === undefined);
   check('a scratch-margin section survives with its study, and goes when the study link does',
     storedThoughts?.[0]?.section === 'measure' && storedThoughts?.[2]?.section === undefined);
   prev = next;

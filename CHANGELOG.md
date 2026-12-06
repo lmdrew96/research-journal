@@ -2,6 +2,11 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.84.0 — 2026-12-06
+
+- Added: ideas Coru saves from your chats now wait in a "From Coru" tray beside your study. Keep one to put it under a part of your study, or toss it. Nothing Coru writes shows up anywhere else until you keep it
+- Added: the side of your study shows your next meeting's agenda and your last meeting at a glance
+
 ## v0.83.0 — 2026-12-05
 
 - Added: a Meetings page. Your next meeting lists what you picked with Bring it, and after a meeting you can jot what he liked, what he pushed on and what you're doing next, or park it for later. Study sections you change after a meeting say so

@@ -92,7 +92,9 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
         'the kept ones. Never save a thought she did not keep, and never call this without having ' +
         'offered. Every thought needs `provenance`. Links are optional; link a thought to the ' +
         'sources and questions it is actually about. All-or-nothing: if any id is unknown, ' +
-        'nothing is saved and the error says which.',
+        'nothing is saved and the error says which. Harvested thoughts wait in her "From Coru" ' +
+        'tray (pending: true) and appear nowhere else in the app until she keeps one (attaching it ' +
+        'to a part of her study) or tosses it.',
       inputSchema: z.object({
         thoughts: z
           .array(
@@ -125,6 +127,8 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
         articleIds: [...new Set(t.articleIds ?? [])],
         questionIds: [...new Set(t.questionIds ?? [])],
         studyId: t.studyId ?? null,
+        // Nothing Coru writes shows in the study until Nae keeps it.
+        pending: true,
         createdAt: now,
         updatedAt: now,
       }));
@@ -133,7 +137,7 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
       await writeData(ctx.userId, data);
 
       const lines = made.map((t) => `- [${t.provenance}] ${clip(t.text)}`).join('\n');
-      return ok(project, `Saved ${made.length} thought(s) to "${project.name}":\n\n${lines}`, {
+      return ok(project, `Saved ${made.length} thought(s) to the From Coru tray in "${project.name}", waiting for Nae to keep or toss:\n\n${lines}`, {
         thoughtIds: made.map((t) => t.id),
       });
     },

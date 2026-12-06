@@ -208,6 +208,8 @@ export function DemoDataProvider({ children }: { children: React.ReactNode }) {
     setDesignItemLinks: noop,
     setTargetSessionMinutes: noop,
     thoughts: activeProject.thoughts ?? [],
+    pendingThoughts: [],
+    keepThought: noop,
     addThought: () => '',
     updateThought: noop,
     deleteThought: noop,

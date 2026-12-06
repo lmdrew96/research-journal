@@ -58,6 +58,7 @@ import {
   lastMeeting,
   localDateKey,
   formatMeetingDate,
+  hasNotes,
   sectionChangedAfter,
   type SoftTarget,
 } from '../../api/_meetings';
@@ -132,12 +133,15 @@ export default function StudyDetailView({ studyId, onNavigate, home = false }: S
   }
 
   return (
-    <div className="main-inner">
+    <div className="main-inner main-inner-wide">
       {!home && (
         <button className="back-btn" onClick={() => onNavigate({ name: 'studies' })}>
           <Icon name="arrow-left" size={14} /> Studies
         </button>
       )}
+
+      <div className="study-layout">
+      <div className="study-main">
 
       {/* 1. Header */}
       <StudyHeader
@@ -206,6 +210,10 @@ export default function StudyDetailView({ studyId, onNavigate, home = false }: S
         onUnlink={(qid) => unlinkStudyQuestion(studyId, qid)}
         onNavigate={onNavigate}
       />
+      </div>
+
+      <StudyRail study={study} onNavigate={onNavigate} />
+      </div>
     </div>
   );
 }
@@ -453,7 +461,13 @@ function ScratchMargin({ study, section, about }: { study: Study; section: Study
                 <MarkdownPreview content={t.text} />
               </div>
               <span className="scratch-jot-meta">
-                {t.provenance === 'nae' ? 'You' : t.provenance ? provenanceLabel(t.provenance) : ''}
+                {t.provenance === 'nae'
+                  ? 'You'
+                  : t.provenance === 'coru'
+                    ? 'Kept from Coru'
+                    : t.provenance
+                      ? provenanceLabel(t.provenance)
+                      : ''}
                 {' · '}
                 {new Date(t.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
               </span>
@@ -650,6 +664,127 @@ function ChangedAfter({ study, section }: { study: Study; section: StudySection 
   const last = lastMeeting(study.meetings ?? [], today);
   if (!last?.date || !sectionChangedAfter(study, section, last.date)) return null;
   return <span className="changed-after">changed after {formatMeetingDate(last.date, today)}</span>;
+}
+
+// ---------- Right rail: meetings and the From Coru tray ----------
+
+function StudyRail({ study, onNavigate }: { study: Study; onNavigate: (view: View) => void }) {
+  const today = localDateKey(new Date());
+  const meetings = study.meetings ?? [];
+  const next = nextMeeting(meetings, today);
+  const last = lastMeeting(meetings, today);
+  const toMeetings = () => onNavigate({ name: 'meetings' });
+
+  return (
+    <aside className="study-rail" aria-label="Meetings and ideas from Coru">
+      <section className="rail-card">
+        <h2 className="rail-title">
+          Next meeting
+          {next?.date && <span className="rail-sub"> · {formatMeetingDate(next.date, today)}</span>}
+        </h2>
+        {next && next.agenda.length > 0 ? (
+          <ul className="rail-agenda">
+            {next.agenda.map((a) => (
+              <li key={a.key}>{a.text}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rail-gentle">Tap Bring it on anything soft to add it here.</p>
+        )}
+        <button type="button" className="rail-link" onClick={toMeetings}>
+          Open Meetings →
+        </button>
+      </section>
+
+      {last?.date && (
+        <section className="rail-card">
+          <h2 className="rail-title">Last meeting · {formatMeetingDate(last.date, today)}</h2>
+          {hasNotes(last) ? (
+            last.nextSteps && <p className="rail-gentle">Doing next: {last.nextSteps}</p>
+          ) : (
+            <p className="rail-gentle">
+              {last.revisitLater ? 'Parked for later. No rush.' : 'No notes yet. That’s okay.'}
+            </p>
+          )}
+          {!hasNotes(last) && (
+            <button type="button" className="rail-link" onClick={toMeetings}>
+              Add what I remember
+            </button>
+          )}
+        </section>
+      )}
+
+      <FromCoruTray study={study} />
+    </aside>
+  );
+}
+
+/**
+ * Coru's harvested ideas wait here (pending) until Nae keeps or tosses each.
+ * Keep puts it on a part of this study, origin still Coru; Toss deletes it,
+ * with Undo. Nothing Coru writes reaches the study without this step.
+ */
+function FromCoruTray({ study }: { study: Study }) {
+  const { pendingThoughts, keepThought, deleteThought } = useUserData();
+  const [choice, setChoice] = useState<Record<string, StudySection | ''>>({});
+
+  return (
+    <section className="rail-card">
+      <h2 className="rail-title">
+        From Coru <span className="rail-sub">· {pendingThoughts.length} waiting</span>
+      </h2>
+      {pendingThoughts.length === 0 ? (
+        <p className="rail-gentle">
+          Ideas from your chats wait here until you keep or toss them. Nothing lands in your study
+          without you.
+        </p>
+      ) : (
+        <ul className="tray-list">
+          {pendingThoughts.map((t) => {
+            const section = choice[t.id] ?? '';
+            const selectId = `tray-section-${t.id}`;
+            return (
+              <li key={t.id} className="tray-item">
+                <MarkdownPreview content={t.text} />
+                {t.provenance && t.provenance !== 'coru' && (
+                  <span className="rail-sub">Origin: {provenanceLabel(t.provenance)}</span>
+                )}
+                <label className="visually-hidden" htmlFor={selectId}>
+                  Where it goes in the study
+                </label>
+                <select
+                  id={selectId}
+                  className="status-select"
+                  value={section}
+                  onChange={(e) => setChoice((c) => ({ ...c, [t.id]: e.target.value as StudySection | '' }))}
+                >
+                  <option value="">Keep it under…</option>
+                  {STUDY_SECTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {sectionTitle(s)}
+                    </option>
+                  ))}
+                </select>
+                <div className="tray-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    disabled={!section}
+                    onClick={() => section && keepThought(t.id, study.id, section)}
+                  >
+                    Keep
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => deleteThought(t.id)}>
+                    Toss
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 // ---------- 1. Header ----------

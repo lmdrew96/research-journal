@@ -231,6 +231,7 @@ if (runWrites) {
     const coruOnes = (await call('journal_get_thoughts', { provenance: 'coru', query: '[smoke]' })).structuredContent.thoughts;
     console.log('journal_get_thoughts filters by origin and text, naming the article:',
       coruOnes.length === 1 && coruOnes[0].articles[0]?.id === articleId);
+    console.log('harvested thoughts wait in the From Coru tray (pending):', coruOnes[0]?.pending === true);
     const relThoughts = await sql`
       SELECT count(*)::int AS n FROM thought_articles ta
       JOIN library_articles a ON ta.article_id = a.id WHERE a.client_id = ${articleId}`;

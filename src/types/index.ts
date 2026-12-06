@@ -378,6 +378,11 @@ export interface Thought {
    * with `studyId`; omitted otherwise, so older data stays byte-comparable.
    */
   section?: StudySection;
+  /**
+   * Waiting in the From Coru tray: harvested by Coru, not yet kept or tossed.
+   * The app shows pending thoughts only in the tray. Present only when true.
+   */
+  pending?: true;
   createdAt: string;
   updatedAt: string;
 }

@@ -46,7 +46,8 @@ export default function ThoughtsSection({
   const { activeProject, addThought } = useUserData();
   const [adding, setAdding] = useState(false);
   // Cheap filter; not memoized because `target` is usually an inline object.
-  const list = thoughtsAbout(activeProject, target);
+  // Tray thoughts wait in From Coru until kept.
+  const list = thoughtsAbout(activeProject, target).filter((t) => !t.pending);
 
   return (
     <div className="thoughts">
