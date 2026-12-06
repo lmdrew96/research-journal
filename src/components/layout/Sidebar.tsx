@@ -37,9 +37,10 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
   const { account, signOut } = useSession();
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
 
-  // Thesis Workshop: the study is home. Meetings joins when it exists.
+  // Thesis Workshop: the study is home, meetings are where it gets talked through.
   const navItems: { icon: string; label: string; view: View; badge?: string }[] = [
     { icon: 'orbit', label: 'My study', view: { name: 'my-study' } },
+    { icon: 'notebook', label: 'Meetings', view: { name: 'meetings' } },
     {
       icon: 'book-open',
       label: 'Sources',

@@ -22,6 +22,7 @@ import LibraryView from './views/LibraryView';
 import ArticleDetailView from './views/ArticleDetailView';
 import StudiesView from './views/StudiesView';
 import StudyDetailView, { MyStudyView } from './views/StudyDetailView';
+import MeetingsView from './views/MeetingsView';
 import ManageThemesView from './views/ManageThemesView';
 import ManageProjectsView from './views/ManageProjectsView';
 import SettingsView from './views/SettingsView';
@@ -49,6 +50,8 @@ function pathToView(pathname: string): View {
     // address for old links but is no longer in the nav.
     case 'study':
       return { name: 'my-study' };
+    case 'meetings':
+      return { name: 'meetings' };
     case 'dashboard':
       return { name: 'dashboard' };
     // Threads and Sources are the app's words for questions and the Library.
@@ -103,6 +106,7 @@ function viewToPath(view: View): string {
     case 'landing':         return '/';
     case 'dashboard':       return '/dashboard';
     case 'my-study':        return '/study';
+    case 'meetings':        return '/meetings';
     case 'questions':       return view.themeId
                               ? `/threads?theme=${encodeURIComponent(view.themeId)}`
                               : '/threads';
@@ -167,6 +171,8 @@ function AppContent({ pathPrefix = '' }: { pathPrefix?: string }) {
         return <DashboardView onNavigate={navigate} />;
       case 'my-study':
         return <MyStudyView onNavigate={navigate} />;
+      case 'meetings':
+        return <MeetingsView onNavigate={navigate} />;
       case 'questions':
         return <QuestionsView onNavigate={navigate} initialThemeId={currentView.themeId} />;
       case 'question-detail':

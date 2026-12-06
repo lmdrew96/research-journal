@@ -572,6 +572,7 @@ export type View =
   | { name: 'landing' }
   | { name: 'dashboard' }
   | { name: 'my-study' }
+  | { name: 'meetings' }
   | { name: 'questions'; themeId?: string }
   | { name: 'question-detail'; questionId: string }
   | { name: 'search'; initialQuery?: string }

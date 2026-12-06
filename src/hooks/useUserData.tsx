@@ -26,6 +26,8 @@ import type {
   ConnectionNodeType,
   ConnectionRelation,
   Thought,
+  Meeting,
+  MeetingAgendaItem,
   StudySection,
   DesignItem,
   DesignItemFields,
@@ -69,7 +71,7 @@ import {
   type SettleOptions,
 } from '../../api/_design-items';
 import { withThoughts, withoutThoughtLinksTo, withThoughtLinksRestored } from '../../api/_thoughts';
-import { withAgendaToggled, localDateKey, type SoftItem } from '../../api/_meetings';
+import { withAgendaToggled, localDateKey, normalizeMeetings, type SoftItem } from '../../api/_meetings';
 import { applyPreferences, resolvePreferences, resolveViewState } from '../lib/preferences';
 import { useUndo, describeItem } from './useUndo';
 
@@ -1790,6 +1792,87 @@ function useUserDataHook() {
     [persistStudy]
   );
 
+  /** Sets a study's meetings, normalized, leaving the key off when there are none. */
+  const withMeetings = (st: Study, list: Meeting[]): Study => {
+    const meetings = normalizeMeetings(list);
+    if (meetings.length > 0) return { ...st, meetings };
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { meetings: _gone, ...rest } = st;
+    return rest;
+  };
+
+  const addMeeting = useCallback(
+    (studyId: string, date?: string): string => {
+      const now = new Date().toISOString();
+      const id = createId();
+      persistStudy(studyId, (st) =>
+        withMeetings(st, [
+          ...(st.meetings ?? []),
+          { id, ...(date ? { date } : {}), agenda: [], createdAt: now, updatedAt: now },
+        ])
+      );
+      return id;
+    },
+    [persistStudy]
+  );
+
+  /**
+   * Changes one meeting. A field given as undefined or '' is cleared; Revisit
+   * later is cleared by passing false.
+   */
+  const updateMeeting = useCallback(
+    (
+      studyId: string,
+      meetingId: string,
+      patch: {
+        date?: string | undefined;
+        agenda?: MeetingAgendaItem[];
+        liked?: string;
+        pushed?: string;
+        nextSteps?: string;
+        revisitLater?: boolean;
+      }
+    ) => {
+      const now = new Date().toISOString();
+      persistStudy(studyId, (st) =>
+        withMeetings(
+          st,
+          (st.meetings ?? []).map((m) => {
+            if (m.id !== meetingId) return m;
+            const next: Record<string, unknown> = { ...m, ...patch, updatedAt: now };
+            if ('date' in patch && !patch.date) delete next.date;
+            if (patch.revisitLater === false) delete next.revisitLater;
+            return next as unknown as Meeting;
+          })
+        )
+      );
+    },
+    [persistStudy]
+  );
+
+  const deleteMeeting = useCallback(
+    (studyId: string, meetingId: string) => {
+      const study = (snapshotProject()?.studies ?? []).find((st) => st.id === studyId);
+      const list = study?.meetings ?? [];
+      const index = list.findIndex((m) => m.id === meetingId);
+      const removed = index >= 0 ? list[index] : null;
+      persistStudy(studyId, (st) => withMeetings(st, (st.meetings ?? []).filter((m) => m.id !== meetingId)));
+      if (!removed) return;
+      pushUndo({
+        description: describeItem('meeting', removed.date),
+        onUndo: () =>
+          persistStudy(studyId, (st) => {
+            const now = st.meetings ?? [];
+            if (now.some((m) => m.id === removed.id)) return st;
+            const restored = [...now];
+            restored.splice(Math.min(index, restored.length), 0, removed);
+            return withMeetings(st, restored);
+          }),
+      });
+    },
+    [persistStudy, snapshotProject, pushUndo]
+  );
+
   const deleteStudy = useCallback(
     (studyId: string) => {
       const current = snapshotProject()?.studies ?? [];
@@ -2733,6 +2816,9 @@ function useUserDataHook() {
     addStudy,
     updateStudy,
     toggleAgendaItem,
+    addMeeting,
+    updateMeeting,
+    deleteMeeting,
     deleteStudy,
     linkStudyQuestion,
     unlinkStudyQuestion,

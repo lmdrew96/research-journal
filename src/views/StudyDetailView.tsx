@@ -58,6 +58,7 @@ import {
   lastMeeting,
   localDateKey,
   formatMeetingDate,
+  sectionChangedAfter,
   type SoftTarget,
 } from '../../api/_meetings';
 
@@ -643,6 +644,14 @@ function StudySearch({ study, onNavigate }: { study: Study; onNavigate: (view: V
   );
 }
 
+/** "changed after Nov 17": something in this section moved since the last meeting. */
+function ChangedAfter({ study, section }: { study: Study; section: StudySection }) {
+  const today = localDateKey(new Date());
+  const last = lastMeeting(study.meetings ?? [], today);
+  if (!last?.date || !sectionChangedAfter(study, section, last.date)) return null;
+  return <span className="changed-after">changed after {formatMeetingDate(last.date, today)}</span>;
+}
+
 // ---------- 1. Header ----------
 
 function StudyHeader({
@@ -821,6 +830,7 @@ function HypothesesSection({
       <div className="study-section-header">
         <h2 className="study-section-title">
           Hypotheses <span className="study-section-count">{live.length}</span>
+          <ChangedAfter study={study} section="hypothesis" />
         </h2>
         {!adding && (
           <button type="button" className="btn btn-sm btn-labelled" onClick={() => setAdding(true)}>
@@ -2436,6 +2446,7 @@ function DesignKindCard({
           {DESIGN_SECTION_LABELS[kind]}
           {!singleton && <span className="study-section-count">{chains.length}</span>}
           {chains.length > 0 && <DesignStatus status={sectionStatus(study, kind)} />}
+          <ChangedAfter study={study} section={kind} />
         </h3>
         {kind === 'step' && <ProcedureTotal study={study} />}
       </div>

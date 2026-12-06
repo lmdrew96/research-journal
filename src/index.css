@@ -5253,6 +5253,133 @@ textarea.text-input:focus {
   color: var(--color-link);
 }
 
+.changed-after {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--color-link);
+}
+
+/* Meetings: low pressure on purpose. No red, no overdue. */
+.meeting-add {
+  margin-bottom: 20px;
+}
+
+.meeting-add-row,
+.meeting-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.meeting-date-input {
+  width: auto;
+}
+
+.meeting-card {
+  display: grid;
+  gap: 12px;
+  margin-bottom: var(--density-card-gap);
+  padding: var(--density-card-pad-y) var(--density-card-pad-x);
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+}
+
+.meeting-card-next {
+  border-color: var(--tint-warning-border);
+}
+
+.meeting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.meeting-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.meeting-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-faint);
+}
+
+.meeting-gentle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.meeting-agenda-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.meeting-agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: var(--tint-warning-bg);
+  border-radius: 6px;
+}
+
+.meeting-agenda-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-body);
+}
+
+.meeting-agenda-where {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.meeting-jot,
+.meeting-notes {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.meeting-jot > div {
+  width: 100%;
+}
+
+.meeting-note {
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.meeting-back {
+  justify-self: start;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--color-link);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
 /* Scratch margin: a dashed edge says "not the answer, just thinking". */
 .scratch-margin {
   margin-top: 12px;

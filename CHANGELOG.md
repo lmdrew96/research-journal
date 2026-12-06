@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.83.0 — 2026-12-05
+
+- Added: a Meetings page. Your next meeting lists what you picked with Bring it, and after a meeting you can jot what he liked, what he pushed on and what you're doing next, or park it for later. Study sections you change after a meeting say so
+
 ## v0.82.0 — 2026-12-05
 
 - Added: each part of your study shows the sources connected to it, with your highlights, page numbers and comments, and a link to read them in Marginalia. A search box at the top finds a quote in just this study's sources and your scratch notes

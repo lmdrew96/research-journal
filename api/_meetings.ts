@@ -1,4 +1,4 @@
-import type { Decision, Meeting, MeetingAgendaItem, Project, Study } from '../src/types/index.js';
+import type { Decision, Meeting, MeetingAgendaItem, Project, Study, StudySection } from '../src/types/index.js';
 import {
   DESIGN_SECTION_LABELS,
   chainIdsOf,
@@ -195,4 +195,25 @@ export function withAgendaToggled(
     ...study,
     meetings: meetings.map((m) => (m.id === next.id ? { ...m, agenda, updatedAt: opts.now } : m)),
   };
+}
+
+// ── After a meeting ─────────────────────────────────────────────────────────
+
+/** Meetings newest first; undated ones (not held yet) at the top. */
+export function meetingsNewestFirst(meetings: Meeting[]): Meeting[] {
+  return [...meetings].sort((a, b) => {
+    if (!a.date || !b.date) return a.date ? 1 : b.date ? -1 : 0;
+    return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+  });
+}
+
+/**
+ * Whether anything in a section changed after a meeting's day: the "changed
+ * after Nov 17" marker. Read from the items' own timestamps, so it needs no
+ * bookkeeping and can't drift from what actually changed.
+ */
+export function sectionChangedAfter(study: Study, section: StudySection, date: string): boolean {
+  const after = (iso: string) => localDateKey(new Date(iso)) > date;
+  if (section === 'hypothesis') return study.hypotheses.some((h) => after(h.updatedAt));
+  return (study.designItems ?? []).some((i) => i.kind === section && after(i.updatedAt));
 }
