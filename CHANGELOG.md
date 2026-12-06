@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.82.0 — 2026-12-05
+
+- Added: each part of your study shows the sources connected to it, with your highlights, page numbers and comments, and a link to read them in Marginalia. A search box at the top finds a quote in just this study's sources and your scratch notes
+
 ## v0.81.0 — 2026-12-05
 
 - Added: a scratch margin under your hypothesis and each part of the design. Type a thought, press Enter, and it's kept there with the date

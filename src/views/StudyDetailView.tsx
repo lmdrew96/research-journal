@@ -14,7 +14,15 @@ import type {
   ConnectionNodeType,
   StudySection,
 } from '../types';
-import { provenanceOptions, provenanceLabel } from '../data/provenance';
+import { provenanceOptions, provenanceLabel, excerptOrigin } from '../data/provenance';
+import { marginaliaExcerptUrl, marginaliaReadUrl } from '../lib/marginalia';
+import {
+  sectionSources,
+  searchStudy,
+  studySourceHighlights,
+  type Highlight,
+} from '../lib/study-sources';
+import { STUDY_SECTIONS } from '../../api/_thoughts';
 import { useUserData } from '../hooks/useUserData';
 import Icon from '../components/common/Icon';
 import EmptyState from '../components/common/EmptyState';
@@ -139,6 +147,9 @@ export default function StudyDetailView({ studyId, onNavigate, home = false }: S
           onNavigate({ name: 'studies' });
         }}
       />
+
+      {/* Find a quote — this study's sources and scratch notes only. */}
+      <StudySearch study={study} onNavigate={onNavigate} />
 
       {/* What's soft — open decisions and gaps, each with Bring it. Absent when nothing is. */}
       <SoftStrip study={study} />
@@ -484,6 +495,154 @@ function ScratchMargin({ study, section, about }: { study: Study; section: Study
   );
 }
 
+// ---------- Sources: per-section drawer and "find a quote" ----------
+
+const sectionTitle = (s: StudySection): string =>
+  s === 'hypothesis' ? 'Hypothesis' : DESIGN_SECTION_LABELS[s];
+
+/** Where an excerpt opens in Marginalia: its own highlight when it came from there, else the paper. */
+const readUrl = (h: Highlight): string =>
+  h.excerpt.source === 'marginalia' ? marginaliaExcerptUrl(h.excerpt.id) : marginaliaReadUrl(h.article.id);
+
+function HighlightCard({ highlight: h, onNavigate }: { highlight: Highlight; onNavigate: (view: View) => void }) {
+  const origin = excerptOrigin(h.excerpt);
+  return (
+    <div className="highlight-card">
+      <div className="highlight-ref">
+        <button
+          type="button"
+          className="highlight-source"
+          onClick={() => onNavigate({ name: 'article-detail', articleId: h.article.id, excerptId: h.excerpt.id })}
+        >
+          {h.article.title}
+          {h.article.year ? ` (${h.article.year})` : ''}
+        </button>
+        {h.excerpt.page !== undefined && <span> · p. {h.excerpt.page}</span>}
+      </div>
+      <blockquote className="highlight-quote">{h.excerpt.quote}</blockquote>
+      {h.excerpt.comment && (
+        <div className="highlight-comment">
+          <span className="highlight-comment-label">
+            {origin === 'nae' ? 'Your comment' : origin ? `${provenanceLabel(origin)}'s comment` : 'Comment'}:
+          </span>
+          <MarkdownPreview content={h.excerpt.comment} />
+        </div>
+      )}
+      <a className="highlight-read" href={readUrl(h)} target="_blank" rel="noopener noreferrer">
+        Read in Marginalia
+      </a>
+    </div>
+  );
+}
+
+/**
+ * "Sources for this section (n)": the sources this section's items are
+ * connected to, with Nae's highlights. Collapsed, and absent when there are none.
+ */
+function SectionSourcesDrawer({
+  study,
+  section,
+  onNavigate,
+}: {
+  study: Study;
+  section: StudySection;
+  onNavigate: (view: View) => void;
+}) {
+  const { activeProject } = useUserData();
+  const { articles, highlights } = useMemo(
+    () => sectionSources(study, activeProject, section),
+    [study, activeProject, section]
+  );
+  if (articles.length === 0) return null;
+  const unhighlighted = articles.filter((a) => !highlights.some((h) => h.article.id === a.id));
+
+  return (
+    <details className="sources-drawer">
+      <summary className="sources-drawer-summary">
+        <Icon name="book-open" size={12} />
+        Sources for this section ({articles.length})
+      </summary>
+      <div className="sources-drawer-body">
+        {highlights.map((h) => (
+          <HighlightCard key={h.excerpt.id} highlight={h} onNavigate={onNavigate} />
+        ))}
+        {unhighlighted.map((a) => (
+          <p key={a.id} className="sources-drawer-bare">
+            <button
+              type="button"
+              className="highlight-source"
+              onClick={() => onNavigate({ name: 'article-detail', articleId: a.id })}
+            >
+              {a.title}
+              {a.year ? ` (${a.year})` : ''}
+            </button>{' '}
+            · no highlights yet ·{' '}
+            <a href={marginaliaReadUrl(a.id)} target="_blank" rel="noopener noreferrer">
+              Read in Marginalia
+            </a>
+          </p>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** "Find a quote": searches only this study's sources (quotes, comments) and its scratch jots. */
+function StudySearch({ study, onNavigate }: { study: Study; onNavigate: (view: View) => void }) {
+  const { activeProject, thoughts } = useUserData();
+  const [query, setQuery] = useState('');
+  const highlights = useMemo(
+    () => studySourceHighlights(study, activeProject, [...STUDY_SECTIONS]),
+    [study, activeProject]
+  );
+  const hits = useMemo(
+    () => (query.trim() ? searchStudy(query, highlights, thoughts, study) : []),
+    [query, highlights, thoughts, study]
+  );
+  const inputId = `study-search-${study.id}`;
+
+  return (
+    <div className="study-search" role="search">
+      <label className="visually-hidden" htmlFor={inputId}>
+        Find a quote in this study's sources
+      </label>
+      <input
+        id={inputId}
+        className="text-input study-search-input"
+        type="search"
+        value={query}
+        placeholder="Find a quote in this study's sources…"
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setQuery('');
+        }}
+      />
+      {query.trim() && (
+        <div className="study-search-results" aria-live="polite">
+          {hits.length === 0 ? (
+            <p className="study-section-empty">
+              Nothing in this study's {highlights.length} highlights or its scratch notes matches.
+            </p>
+          ) : (
+            hits.map((hit) =>
+              hit.type === 'highlight' ? (
+                <HighlightCard key={hit.highlight.excerpt.id} highlight={hit.highlight} onNavigate={onNavigate} />
+              ) : (
+                <div key={hit.thought.id} className="highlight-card">
+                  <div className="highlight-ref">
+                    Scratch · {hit.thought.section ? sectionTitle(hit.thought.section) : 'Study'}
+                  </div>
+                  <MarkdownPreview content={hit.thought.text} />
+                </div>
+              )
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------- 1. Header ----------
 
 function StudyHeader({
@@ -779,6 +938,7 @@ function HypothesesSection({
         </p>
       )}
 
+      <SectionSourcesDrawer study={study} section="hypothesis" onNavigate={onNavigate} />
       <ScratchMargin study={study} section="hypothesis" about="the hypothesis" />
     </section>
   );
@@ -2315,7 +2475,10 @@ function DesignKindCard({
       )}
 
       {chains.length > 0 && (
-        <ScratchMargin study={study} section={kind} about={DESIGN_SECTION_LABELS[kind].toLowerCase()} />
+        <>
+          <SectionSourcesDrawer study={study} section={kind} onNavigate={onNavigate} />
+          <ScratchMargin study={study} section={kind} about={DESIGN_SECTION_LABELS[kind].toLowerCase()} />
+        </>
       )}
     </div>
   );
