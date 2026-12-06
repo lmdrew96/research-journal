@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback, type ReactNode } from 'react';
 import type {
   View,
   Study,
@@ -13,13 +13,15 @@ import type {
   VariableRole,
   ConnectionNodeType,
 } from '../types';
-import { provenanceOptions, provenanceLabel } from '../data/provenance';
+import { provenanceOptions } from '../data/provenance';
 import { useUserData } from '../hooks/useUserData';
 import Icon from '../components/common/Icon';
 import EmptyState from '../components/common/EmptyState';
 import MarkdownPreview from '../components/common/MarkdownPreview';
 import ConfirmDelete from '../components/common/ConfirmDelete';
 import LinkPicker from '../components/common/LinkPicker';
+import ActionMenu from '../components/common/ActionMenu';
+import { OriginBadge } from '../components/thoughts/Thoughts';
 import { ConnectionList, ConnectForm } from '../components/connections/Connections';
 import { studyStatusOptions, currentStudy } from '../data/study-status';
 import { buildChains } from '../lib/revision-chains';
@@ -291,6 +293,123 @@ function SoftStrip({ study }: { study: Study }) {
   );
 }
 
+// ---------- Workshop pieces: autosave, Why?, origin ----------
+
+/**
+ * Saves the latest value after a pause in typing. `flush` saves it now — on
+ * Done, Escape, or when the editor unmounts — so nothing typed is lost.
+ */
+function useAutosave<T>(save: (value: T) => void, delay = 800): { schedule: (value: T) => void; flush: () => void } {
+  const saveRef = useRef(save);
+  useLayoutEffect(() => {
+    saveRef.current = save;
+  });
+  const timer = useRef<number | undefined>(undefined);
+  const pending = useRef<{ value: T } | null>(null);
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const p = pending.current;
+    pending.current = null;
+    if (p) saveRef.current(p.value);
+  }, []);
+  const schedule = useCallback(
+    (value: T) => {
+      pending.current = { value };
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(flush, delay);
+    },
+    [flush, delay]
+  );
+  useEffect(() => flush, [flush]);
+  return { schedule, flush };
+}
+
+/**
+ * History is kept automatically: an in-place edit starts a new version when the
+ * current one was written on an earlier day, and same-day edits refine it. So
+ * the chain shows how the thinking moved day to day, not every keystroke.
+ */
+const fromEarlierDay = (iso: string): boolean => localDateKey(new Date(iso)) < localDateKey(new Date());
+
+/** Clicks on a link or button inside an editable body do their own thing. */
+const clickedControl = (e: React.MouseEvent): boolean =>
+  (e.target as HTMLElement).closest('a, button, input, textarea, select') !== null;
+
+/** The reasoning behind something, closed until asked for. */
+function WhyToggle({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="why-toggle">
+      <button type="button" className="why-toggle-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={11} />
+        {open ? 'Hide the reasoning' : 'Why? (the reasoning)'}
+      </button>
+      {open && <div className="why-toggle-body">{children}</div>}
+    </div>
+  );
+}
+
+/** Settled decisions about a chain, oldest first: what was decided and why. */
+function ReasonsList({ decisions }: { decisions: Decision[] }) {
+  return (
+    <ul className="why-reasons">
+      {decisions.map((d) => (
+        <li key={d.id}>
+          <p className="why-reason-decision">{d.decision}</p>
+          {d.rationale && <MarkdownPreview content={d.rationale} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Who it came from, small. Coru's drafts invite Nae in: "make it yours?"
+ * opens the editor, and while editing, "mark it as mine" changes the origin.
+ * An unrecorded origin shows nothing.
+ */
+function OriginLine({
+  provenance,
+  onMakeYours,
+  onMarkMine,
+}: {
+  provenance?: Provenance;
+  onMakeYours?: () => void;
+  onMarkMine?: () => void;
+}) {
+  if (!provenance) return null;
+  if (provenance !== 'coru') {
+    return (
+      <span className="origin-line">
+        <OriginBadge provenance={provenance} />
+      </span>
+    );
+  }
+  return (
+    <span className="origin-line">
+      <span className="origin-badge origin-coru">
+        <span className="origin-dot" aria-hidden="true" />
+        Coru drafted
+      </span>
+      {onMarkMine ? (
+        <>
+          {' · '}
+          <button type="button" className="origin-make-yours" onClick={onMarkMine}>
+            mark it as mine
+          </button>
+        </>
+      ) : onMakeYours ? (
+        <>
+          {' · '}
+          <button type="button" className="origin-make-yours" onClick={onMakeYours}>
+            make it yours?
+          </button>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
 // ---------- 1. Header ----------
 
 function StudyHeader({
@@ -539,7 +658,7 @@ function HypothesesSection({
 
       {live.map(({ current, history }) => (
         <HypothesisRow
-          key={current.id}
+          key={history[0].id}
           hypothesis={current}
           history={history}
           siblings={live.map((c) => c.current)}
@@ -562,7 +681,7 @@ function HypothesesSection({
           </summary>
           {retired.map(({ current, history }) => (
             <HypothesisRow
-              key={current.id}
+              key={history[0].id}
               hypothesis={current}
               history={history}
               siblings={retired.map((c) => c.current)}
@@ -619,6 +738,8 @@ function HypothesisRow({
 }) {
   const [revising, setRevising] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [inline, setInline] = useState(false);
+  const [draft, setDraft] = useState(hypothesis.statement);
   const [statement, setStatement] = useState(hypothesis.statement);
   const [rationale, setRationale] = useState('');
 
@@ -679,11 +800,71 @@ function HypothesisRow({
     setEditing(false);
   };
 
+  // In-place edits: a new version when this one is from an earlier day, else a
+  // refinement of it (fromEarlierDay).
+  const autosave = useAutosave((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || trimmed === hypothesis.statement) return;
+    if (fromEarlierDay(hypothesis.createdAt)) onSupersede(hypothesis.id, trimmed);
+    else onEdit({ statement: trimmed });
+  });
+  const startInline = () => {
+    setDraft(hypothesis.statement);
+    setEditing(false);
+    setRevising(false);
+    setInline(true);
+  };
+  const closeInline = () => {
+    autosave.flush();
+    setInline(false);
+  };
+  const chainIds = new Set(history.map((h) => h.id));
+  const reasons = study.decisions.filter(
+    (d) => d.status === 'settled' && d.hypothesisId && chainIds.has(d.hypothesisId)
+  );
+
   return (
     <div className="hypothesis-row" id={`hypothesis-${hypothesis.id}`} tabIndex={-1}>
       <div className="hypothesis-main">
         {hypothesis.label && <span className="hypothesis-label">{hypothesis.label}</span>}
-        <p className="hypothesis-statement">{hypothesis.statement}</p>
+        {inline ? (
+          <div className="workshop-inline">
+            <label className="visually-hidden" htmlFor={`inline-${hypothesis.id}`}>
+              Hypothesis
+            </label>
+            <textarea
+              id={`inline-${hypothesis.id}`}
+              className="text-input"
+              rows={3}
+              autoFocus
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                autosave.schedule(e.target.value);
+              }}
+              onBlur={() => autosave.flush()}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') closeInline();
+              }}
+            />
+            <div className="workshop-inline-foot">
+              <span className="workshop-inline-note">Saves as you type.</span>
+              <button type="button" className="btn btn-sm btn-primary" onClick={closeInline}>
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p
+            className="hypothesis-statement workshop-editable"
+            title="Click to edit"
+            onClick={(e) => {
+              if (!clickedControl(e)) startInline();
+            }}
+          >
+            {hypothesis.statement}
+          </p>
+        )}
       </div>
 
       {hypothesis.questionId && (
@@ -703,12 +884,14 @@ function HypothesisRow({
         </div>
       )}
 
-      {hypothesis.provenance && (
-        <span className="provenance-label">Origin: {provenanceLabel(hypothesis.provenance)}</span>
-      )}
-
       {hypothesis.status === 'retired' && (
         <span className="hypothesis-retired-flag">Retired</span>
+      )}
+
+      {reasons.length > 0 && (
+        <WhyToggle>
+          <ReasonsList decisions={reasons} />
+        </WhyToggle>
       )}
 
       <ConnectionList
@@ -717,45 +900,92 @@ function HypothesisRow({
       />
 
       <div className="hypothesis-actions">
-        {!editing && (
-          <button type="button" className="btn btn-sm btn-labelled" onClick={startEditing}>
-            <Icon name="edit" size={12} /> Edit
-          </button>
-        )}
-        {!revising && (
-          <button
-            type="button"
-            className="btn btn-sm btn-labelled"
-            onClick={() => {
-              setStatement(hypothesis.statement);
-              setEditing(false);
-              setRevising(true);
-            }}
-          >
-            <Icon name="orbit" size={12} /> Revise (new version)
-          </button>
-        )}
-        {onRetire && (
-          <button type="button" className="btn btn-sm" onClick={onRetire}>
-            Retire
-          </button>
-        )}
-        {onReactivate && (
-          <button type="button" className="btn btn-sm" onClick={onReactivate}>
-            Make active
-          </button>
-        )}
-        <ConnectForm itemType="hypothesis" itemId={hypothesis.id} />
-        <ConfirmDelete
-          label="hypothesis"
-          onConfirm={onDelete}
-          compact
-          detail={
-            pointingDecisions > 0
-              ? `${pointingDecisions} decision${pointingDecisions === 1 ? '' : 's'} point${pointingDecisions === 1 ? 's' : ''} at it and will be detached. To fix a label or wording, use Edit instead.`
-              : undefined
-          }
+        <OriginLine
+          provenance={hypothesis.provenance}
+          onMakeYours={startInline}
+          onMarkMine={inline ? () => onEdit({ provenance: 'nae' }) : undefined}
         />
+        <ConnectForm itemType="hypothesis" itemId={hypothesis.id} />
+        <ActionMenu label="More hypothesis actions">
+          {(close) => (
+            <>
+              {!inline && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-labelled"
+                  onClick={() => {
+                    startInline();
+                    close();
+                  }}
+                >
+                  <Icon name="edit" size={12} /> Edit in place
+                </button>
+              )}
+              {!revising && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-labelled"
+                  onClick={() => {
+                    setStatement(hypothesis.statement);
+                    setEditing(false);
+                    setInline(false);
+                    setRevising(true);
+                    close();
+                  }}
+                >
+                  <Icon name="orbit" size={12} /> Revise, with a reason
+                </button>
+              )}
+              {!editing && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-labelled"
+                  onClick={() => {
+                    setInline(false);
+                    startEditing();
+                    close();
+                  }}
+                >
+                  <Icon name="settings" size={12} /> Label, thread &amp; origin
+                </button>
+              )}
+              {onRetire && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    onRetire();
+                    close();
+                  }}
+                >
+                  Retire
+                </button>
+              )}
+              {onReactivate && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    onReactivate();
+                    close();
+                  }}
+                >
+                  Make active
+                </button>
+              )}
+              <ConfirmDelete
+                label="hypothesis"
+                onConfirm={onDelete}
+                compact
+                detail={
+                  pointingDecisions > 0
+                    ? `${pointingDecisions} decision${pointingDecisions === 1 ? '' : 's'} point${pointingDecisions === 1 ? 's' : ''} at it and will be detached.`
+                    : undefined
+                }
+              />
+            </>
+          )}
+        </ActionMenu>
       </div>
 
       {editing && (
@@ -1422,18 +1652,6 @@ function DecisionRow({
     >
       <p className="decision-text">{decision.decision}</p>
 
-      {decision.rationale && (
-        <p className="decision-rationale">
-          <span className="decision-field-label">Why:</span> {decision.rationale}
-        </p>
-      )}
-
-      {decision.alternativesRejected && (
-        <p className="decision-alternatives">
-          <span className="decision-field-label">Not chosen:</span> {decision.alternativesRejected}
-        </p>
-      )}
-
       {decision.hypothesisId && (
         <p className="decision-alternatives">
           <span className="decision-field-label">Hypothesis:</span>{' '}
@@ -1450,36 +1668,58 @@ function DecisionRow({
         </p>
       )}
 
-      {decision.provenance && (
-        <span className="provenance-label">Origin: {provenanceLabel(decision.provenance)}</span>
+      {(decision.rationale || decision.alternativesRejected) && (
+        <WhyToggle>
+          {decision.rationale && <MarkdownPreview content={decision.rationale} />}
+          {decision.alternativesRejected && (
+            <p className="decision-alternatives">
+              <span className="decision-field-label">Not chosen:</span> {decision.alternativesRejected}
+            </p>
+          )}
+        </WhyToggle>
       )}
 
       <div className="decision-actions">
-        {!editing && (
-          <button type="button" className="btn btn-sm btn-labelled" onClick={startEditing}>
-            <Icon name="edit" size={12} /> Edit
-          </button>
-        )}
+        <OriginLine provenance={decision.provenance} onMakeYours={editing ? undefined : startEditing} />
         {onSettle && !settling && (
           <button type="button" className="btn btn-sm btn-labelled" onClick={() => setSettling(true)}>
             <Icon name="check" size={12} /> Settle this
           </button>
         )}
-        {!reversing && decision.status !== 'open' && (
-          <button
-            type="button"
-            className="btn btn-sm btn-labelled"
-            onClick={() => {
-              setReplacement(decision.decision);
-              setReplacementAlternatives('');
-              setEditing(false);
-              setReversing(true);
-            }}
-          >
-            <Icon name="orbit" size={12} /> Reverse
-          </button>
-        )}
-        <ConfirmDelete label="decision" onConfirm={onDelete} compact />
+        <ActionMenu label="More decision actions">
+          {(close) => (
+            <>
+              {!editing && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-labelled"
+                  onClick={() => {
+                    startEditing();
+                    close();
+                  }}
+                >
+                  <Icon name="edit" size={12} /> Edit
+                </button>
+              )}
+              {!reversing && decision.status !== 'open' && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-labelled"
+                  onClick={() => {
+                    setReplacement(decision.decision);
+                    setReplacementAlternatives('');
+                    setEditing(false);
+                    setReversing(true);
+                    close();
+                  }}
+                >
+                  <Icon name="orbit" size={12} /> Reverse
+                </button>
+              )}
+              <ConfirmDelete label="decision" onConfirm={onDelete} compact />
+            </>
+          )}
+        </ActionMenu>
       </div>
 
       {editing && (
@@ -1970,7 +2210,7 @@ function DesignKindCard({
 
       {chains.map(({ current, history }, i) => (
         <DesignItemRow
-          key={current.id}
+          key={history[0].id}
           item={current}
           history={history}
           index={kind === 'step' ? i + 1 : undefined}
@@ -2102,7 +2342,7 @@ function DesignItemRow({
   compact?: boolean;
 }) {
   const { updateDesignItem, reviseDesignItem, deleteDesignItem, setDesignItemLinks, addDecision } = useUserData();
-  const [mode, setMode] = useState<'view' | 'edit' | 'revise' | 'ask'>('view');
+  const [mode, setMode] = useState<'view' | 'inline' | 'edit' | 'revise' | 'ask'>('view');
   const [question, setQuestion] = useState('');
   const priorVersions = history.length - 1;
   const slots = LINK_SLOTS[item.kind];
@@ -2125,13 +2365,51 @@ function DesignItemRow({
     setMode('view');
   };
 
+  // Edit in place: a new version when this one is from an earlier day (status
+  // kept), else a refinement of it. See fromEarlierDay.
+  const saveInline = (fields: DesignItemFields) => {
+    if (JSON.stringify(fields) === JSON.stringify(normalizeDesignFields(item.kind, item.fields))) return;
+    if (fromEarlierDay(item.createdAt)) reviseDesignItem(study.id, item.id, fields, undefined, { keepStatus: true });
+    else updateDesignItem(study.id, item.id, { fields });
+  };
+
+  const chainIds = new Set(history.map((h) => h.id));
+  const reasons = study.decisions.filter(
+    (d) => d.status === 'settled' && d.designItemId && chainIds.has(d.designItemId)
+  );
+
   const f = item.fields;
   return (
     <div className={`hypothesis-row design-item design-item-${status}`} id={`design-item-${item.id}`} tabIndex={-1}>
-      {mode !== 'edit' && mode !== 'revise' && (
+      {mode === 'inline' && (
+        <>
+          <DesignItemForm
+            kind={item.kind}
+            study={study}
+            project={project}
+            mode="inline"
+            item={item}
+            onSave={() => {}}
+            onAutosave={saveInline}
+            onCancel={() => setMode('view')}
+          />
+          <OriginLine
+            provenance={item.provenance}
+            onMarkMine={() => updateDesignItem(study.id, item.id, { provenance: 'nae' })}
+          />
+        </>
+      )}
+
+      {mode !== 'edit' && mode !== 'revise' && mode !== 'inline' && (
         <>
           <div className="design-item-head">
-            <div className="design-item-body">
+            <div
+              className="design-item-body workshop-editable"
+              title="Click to edit"
+              onClick={(e) => {
+                if (!clickedControl(e)) setMode('inline');
+              }}
+            >
               {compact ? (
                 <p className="design-item-name">{f.name ?? DESIGN_ITEM_NOUNS[item.kind]}</p>
               ) : (
@@ -2188,32 +2466,48 @@ function DesignItemRow({
               );
             })}
 
-          {item.provenance && (
-            <span className="provenance-label">Origin: {provenanceLabel(item.provenance)}</span>
+          {reasons.length > 0 && (
+            <WhyToggle>
+              <ReasonsList decisions={reasons} />
+            </WhyToggle>
           )}
 
           <div className="hypothesis-actions">
-            <button type="button" className="btn btn-sm btn-labelled" onClick={() => setMode('edit')}>
-              <Icon name="edit" size={12} /> Edit
-            </button>
-            <button type="button" className="btn btn-sm btn-labelled" onClick={() => setMode('revise')}>
-              <Icon name="orbit" size={12} /> Revise (new version)
-            </button>
-            {mode !== 'ask' && (
-              <button type="button" className="btn btn-sm btn-labelled" onClick={() => setMode('ask')}>
-                <Icon name="zap" size={12} /> Add open question
-              </button>
-            )}
-            <ConfirmDelete
-              label={DESIGN_ITEM_NOUNS[item.kind].toLowerCase()}
-              onConfirm={() => deleteDesignItem(study.id, item.id)}
-              compact
-              detail={
-                priorVersions > 0
-                  ? `All ${history.length} versions and its links go with it. To change the wording, use Edit instead.`
-                  : undefined
-              }
-            />
+            <OriginLine provenance={item.provenance} onMakeYours={() => setMode('inline')} />
+            <ActionMenu label={`More ${noun} actions`}>
+              {(close) => {
+                const go = (next: 'inline' | 'edit' | 'revise' | 'ask') => () => {
+                  setMode(next);
+                  close();
+                };
+                return (
+                  <>
+                    <button type="button" className="btn btn-sm btn-labelled" onClick={go('inline')}>
+                      <Icon name="edit" size={12} /> Edit in place
+                    </button>
+                    <button type="button" className="btn btn-sm btn-labelled" onClick={go('revise')}>
+                      <Icon name="orbit" size={12} /> Revise, with a reason
+                    </button>
+                    {mode !== 'ask' && (
+                      <button type="button" className="btn btn-sm btn-labelled" onClick={go('ask')}>
+                        <Icon name="zap" size={12} /> Add open question
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-sm btn-labelled" onClick={go('edit')}>
+                      <Icon name="settings" size={12} /> Links &amp; origin
+                    </button>
+                    <ConfirmDelete
+                      label={noun}
+                      onConfirm={() => deleteDesignItem(study.id, item.id)}
+                      compact
+                      detail={
+                        priorVersions > 0 ? `All ${history.length} versions and its links go with it.` : undefined
+                      }
+                    />
+                  </>
+                );
+              }}
+            </ActionMenu>
           </div>
           {mode === 'ask' && (
             <div className="study-inline-form hypothesis-revise">
@@ -2468,12 +2762,14 @@ function DesignItemForm({
   mode,
   item,
   onSave,
+  onAutosave,
   onCancel,
 }: {
   kind: DesignItemKind;
   study: Study;
   project: Project;
-  mode: 'add' | 'edit' | 'revise';
+  /** `inline`: the fields only, saved as you type through onAutosave; Done closes. */
+  mode: 'add' | 'edit' | 'revise' | 'inline';
   item?: DesignItem;
   onSave: (
     fields: DesignItemFields,
@@ -2481,10 +2777,12 @@ function DesignItemForm({
     provenance?: Provenance,
     rationale?: string
   ) => void;
+  onAutosave?: (fields: DesignItemFields) => void;
   onCancel: () => void;
 }) {
   const spec = FORM_FIELDS[kind];
-  const slots = mode === 'revise' ? [] : LINK_SLOTS[kind];
+  const inline = mode === 'inline';
+  const slots = mode === 'revise' || inline ? [] : LINK_SLOTS[kind];
   const idBase = `design-${item?.id ?? kind}-${mode}`;
 
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -2502,26 +2800,31 @@ function DesignItemForm({
   const [provenance, setProvenance] = useState<Provenance | undefined>(item?.provenance);
   const [rationale, setRationale] = useState('');
 
-  const fields = useMemo(() => {
-    const raw: Record<string, unknown> = {};
-    for (const { key, input } of spec) {
-      const v = values[key] ?? '';
-      if (input === 'number') {
-        const n = Number(v);
-        if (v.trim() !== '' && Number.isFinite(n)) raw[key] = n;
-      } else if (v.trim() !== '') {
-        raw[key] = v;
-      }
-    }
-    return normalizeDesignFields(kind, raw);
-  }, [values, spec, kind]);
-
+  const fields = useMemo(() => fieldsFromValues(kind, values), [values, kind]);
   const hasContent = Object.keys(fields).length > 0 && (!NAMED_KINDS.has(kind) || !!fields.name);
+
+  // Inline: every change is scheduled, and an emptied named item is never saved.
+  const autosave = useAutosave((next: DesignItemFields) => onAutosave?.(next));
+  const change = (key: string, value: string) => {
+    const nextValues = { ...values, [key]: value };
+    setValues(nextValues);
+    if (!inline) return;
+    const next = fieldsFromValues(kind, nextValues);
+    if (Object.keys(next).length > 0 && (!NAMED_KINDS.has(kind) || next.name)) autosave.schedule(next);
+  };
+  const done = () => {
+    autosave.flush();
+    onCancel();
+  };
   const unchanged = mode === 'revise' && item && JSON.stringify(fields) === JSON.stringify(normalizeDesignFields(kind, item.fields));
   const canSave = hasContent && !unchanged && (mode !== 'revise' || rationale.trim() !== '');
 
   return (
-    <div className="study-inline-form hypothesis-revise">
+    <div
+      className={`study-inline-form hypothesis-revise${inline ? ' workshop-inline' : ''}`}
+      onKeyDown={inline ? (e) => e.key === 'Escape' && done() : undefined}
+      onBlur={inline ? () => autosave.flush() : undefined}
+    >
       {mode === 'edit' && (
         <p className="hypothesis-revise-note">
           Correcting or filling in? Edit — nothing is added to the history. Changed your mind about the
@@ -2535,8 +2838,10 @@ function DesignItemForm({
         </p>
       )}
 
-      {spec.map(({ key, label, input, placeholder }) => {
+      {spec.map(({ key, label, input, placeholder }, i) => {
         const id = `${idBase}-${key}`;
+        // Clicking a section to edit it lands the cursor in its first field.
+        const focusFirst = inline && i === 0;
         return (
           <div key={key}>
             <label className="detail-label" htmlFor={id}>
@@ -2545,18 +2850,20 @@ function DesignItemForm({
             {input === 'textarea' ? (
               <textarea
                 id={id}
+                autoFocus={focusFirst}
                 className="text-input"
                 rows={key === 'text' && spec.length === 1 ? 6 : 2}
                 value={values[key]}
                 placeholder={placeholder}
-                onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+                onChange={(e) => change(key, e.target.value)}
               />
             ) : input === 'role' ? (
               <select
                 id={id}
+                autoFocus={focusFirst}
                 className="status-select"
                 value={values[key]}
-                onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+                onChange={(e) => change(key, e.target.value)}
               >
                 <option value="">Role not set</option>
                 {VARIABLE_ROLES.map((r) => (
@@ -2568,13 +2875,14 @@ function DesignItemForm({
             ) : (
               <input
                 id={id}
+                autoFocus={focusFirst}
                 className={`text-input${input === 'number' ? ' design-number-input' : ''}`}
                 type={input === 'number' ? 'number' : 'text'}
                 min={input === 'number' ? 0 : undefined}
                 inputMode={input === 'number' ? 'decimal' : undefined}
                 value={values[key]}
                 placeholder={placeholder}
-                onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+                onChange={(e) => change(key, e.target.value)}
               />
             )}
           </div>
@@ -2592,7 +2900,7 @@ function DesignItemForm({
         />
       ))}
 
-      {mode !== 'revise' && (
+      {mode !== 'revise' && !inline && (
         <>
           <label className="detail-label" htmlFor={`${idBase}-provenance`}>
             Originated with
@@ -2622,6 +2930,16 @@ function DesignItemForm({
         </>
       )}
 
+      {inline ? (
+        <div className="workshop-inline-foot">
+          <span className="workshop-inline-note">
+            {NAMED_KINDS.has(kind) && !fields.name ? 'Give it a name to save.' : 'Saves as you type.'}
+          </span>
+          <button type="button" className="btn btn-sm btn-primary" onClick={done}>
+            Done
+          </button>
+        </div>
+      ) : (
       <div className="study-inline-form-actions">
         <button
           type="button"
@@ -2635,8 +2953,24 @@ function DesignItemForm({
           Cancel
         </button>
       </div>
+      )}
     </div>
   );
+}
+
+/** Form strings to stored fields: numbers parsed, blanks dropped, then normalized for the kind. */
+function fieldsFromValues(kind: DesignItemKind, values: Record<string, string>): DesignItemFields {
+  const raw: Record<string, unknown> = {};
+  for (const { key, input } of FORM_FIELDS[kind]) {
+    const v = values[key] ?? '';
+    if (input === 'number') {
+      const n = Number(v);
+      if (v.trim() !== '' && Number.isFinite(n)) raw[key] = n;
+    } else if (v.trim() !== '') {
+      raw[key] = v;
+    }
+  }
+  return normalizeDesignFields(kind, raw);
 }
 
 

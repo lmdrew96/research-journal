@@ -2360,7 +2360,14 @@ function useUserDataHook() {
    * is after the task's wording changes. Returns the new id.
    */
   const reviseDesignItem = useCallback(
-    (studyId: string, itemId: string, fields: DesignItemFields, rationale?: string): string => {
+    (
+      studyId: string,
+      itemId: string,
+      fields: DesignItemFields,
+      rationale?: string,
+      /** An autosaved rewrite keeps the item's status; a deliberate revision reopens it. */
+      opts: { keepStatus?: boolean } = {}
+    ): string => {
       const now = new Date().toISOString();
       const newId = createId();
       const decisionId = createId();
@@ -2375,7 +2382,8 @@ function useUserDataHook() {
           kind: previous.kind,
           fields: normalizeDesignFields(previous.kind, fields),
           // A revised item is a new claim about the design — open until settled.
-          status: 'open',
+          // An autosaved rewrite (keepStatus) is the same claim in new words.
+          status: opts.keepStatus && previous.status === 'settled' ? 'settled' : 'open',
           supersededBy: null,
           ...(previous.provenance ? { provenance: previous.provenance } : {}),
           createdAt: now,
