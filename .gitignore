@@ -28,3 +28,7 @@ dist-ssr
 # Codex agent config (local copy of CLAUDE.md)
 AGENTS.md
 .env*
+
+# Cloudflare Workers
+.wrangler
+.dev.vars*

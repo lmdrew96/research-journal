@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "threadnotes",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat covers node:crypto and node:async_hooks, and (with this
+  // compatibility date) fills process.env from vars and secrets, which is
+  // how the api/ handlers read their configuration.
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  // research.adhdesigns.dev is still served by Vercel. Declare it here only
+  // at cutover, once the workers.dev deploy is verified:
+  //   "routes": [{ "pattern": "research.adhdesigns.dev", "custom_domain": true }]
+  // After that it must stay declared: a deploy drops any domain that exists
+  // only in the dashboard.
+  "assets": {
+    // Everything else is the React app; unknown paths get index.html so
+    // client-side routes load.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/mcp/*"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

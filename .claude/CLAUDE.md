@@ -304,14 +304,22 @@ Verify with `npx tsx --env-file=.env scripts/smoke-decompose.mts` and `npx tsx -
 
 ## Running Locally
 
-`npm run dev` is **Vite only** — it does not execute the `api/` serverless
-functions. Requests to `/api/*` come back as raw TypeScript source with a 200,
-so sync, preferences, `/api/keys`, `/api/excerpts`, the Anthropic proxy and the
-MCP endpoint are all dead under it.
+`npm run dev` runs the whole app: the Cloudflare Vite plugin serves `/api/*`
+and `/mcp/*` through `worker/index.ts` in workerd, the same runtime as
+production on Workers. It reads `.env`, whose `DATABASE_URL` is **prod**, so
+signed-in local use writes real data.
 
-Use `npm run dev:api` (`vercel dev`) to test anything server-backed.
+`npm run dev:api` (`vercel dev`) still works and runs the same handlers on
+Vercel's runtime. Vercel sets `VERCEL=1`, which turns the Workers plugin off
+(`vite.config.ts`), so Vercel keeps building its plain `dist/` until the
+Workers cutover is finished.
 
-The app detects this at runtime rather than sniffing the hostname, and shows a
+Every `api/*.ts` handler is a web-standard `export default { fetch(request) }`
+object (helpers in `api/_http.ts`). Vercel's Node runtime and the Worker router
+both call that shape, so a new route is one handler file plus one line in
+`worker/index.ts`.
+
+If the API isn't being served at all, the app detects it at runtime rather than sniffing the hostname, and shows a
 "Not connected to the server" banner when `/api/data` does not answer with JSON.
 Never read that state as an empty account — see `src/lib/api.ts`.
 

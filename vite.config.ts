@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { cloudflare } from '@cloudflare/vite-plugin'
 import type { Plugin } from 'vite'
 import { readFileSync } from 'node:fs'
 
@@ -46,10 +47,18 @@ function anthropicProxy(): Plugin {
   }
 }
 
-// The deploy's commit, baked into the bundle. api/version.ts reports the same
-// value from the server, so a tab opened before a deploy can tell it is stale.
-// Local builds have no SHA and report 'dev', which turns the check off.
-const APP_VERSION = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev'
+// Vercel sets VERCEL=1 for its builds (and `vercel dev`). Until the move to
+// Cloudflare is finished, Vercel must keep getting the plain dist/ layout it
+// deploys, so the Workers plugin only runs everywhere else: local dev, where
+// it serves api/ in workerd, and Workers Builds.
+const ON_VERCEL = Boolean(process.env.VERCEL)
+
+// The deploy's commit, baked into the bundle. The server reports the same
+// value (api/version.ts on Vercel, worker/index.ts on Workers), so a tab
+// opened before a deploy can tell it is stale. Local builds have no SHA and
+// report 'dev', which turns the check off.
+const APP_VERSION =
+  (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.WORKERS_CI_COMMIT_SHA)?.slice(0, 7) ?? 'dev'
 
 // The human version (package.json), shown at the foot of the sidebar and
 // matched to CHANGELOG.md by scripts/check-changelog.mts.
@@ -63,7 +72,9 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    anthropicProxy(),
+    // Under the Workers plugin the Worker serves /api/anthropic itself (with
+    // the sign-in check), so the Vite-only stand-in is for `vercel dev` alone.
+    ...(ON_VERCEL ? [anthropicProxy()] : [cloudflare()]),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
