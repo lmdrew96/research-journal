@@ -8,11 +8,11 @@
   // how the api/ handlers read their configuration.
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  // research.adhdesigns.dev is still served by Vercel. Declare it here only
-  // at cutover, once the workers.dev deploy is verified:
-  //   "routes": [{ "pattern": "research.adhdesigns.dev", "custom_domain": true }]
-  // After that it must stay declared: a deploy drops any domain that exists
-  // only in the dashboard.
+  // Declared here, not only in the dashboard: wrangler config is
+  // authoritative, so a domain that exists only in the dashboard gets dropped
+  // on the next deploy. A custom domain can't be created over an existing DNS
+  // record for the same hostname.
+  "routes": [{ "pattern": "research.adhdesigns.dev", "custom_domain": true }],
   "assets": {
     // Everything else is the React app; unknown paths get index.html so
     // client-side routes load.

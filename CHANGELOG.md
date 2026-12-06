@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.76.6 — 2026-12-05
+
+- ThreadNotes now runs on a new host. Same address, same data; nothing you use should change
+
 ## v0.76.5 — 2026-12-05
 
 - On the new host, open tabs can tell again when a newer version has been released

@@ -1,7 +1,7 @@
 {
   "name": "threadnotes",
   "private": true,
-  "version": "0.76.5",
+  "version": "0.76.6",
   "type": "module",
   "scripts": {
     "dev": "./node_modules/.bin/vite",
