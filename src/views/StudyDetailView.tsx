@@ -40,9 +40,15 @@ import {
   linksFrom,
   normalizeDesignFields,
   procedureTotal,
-  studyGaps,
-  type Gap,
 } from '../../api/_design-items';
+import {
+  softItems,
+  nextMeeting,
+  lastMeeting,
+  localDateKey,
+  formatMeetingDate,
+  type SoftTarget,
+} from '../../api/_meetings';
 
 interface StudyDetailViewProps {
   studyId: string;
@@ -131,8 +137,8 @@ export default function StudyDetailView({ studyId, onNavigate, home = false }: S
         }}
       />
 
-      {/* Gaps — advice only, collapsed, and absent when there are none. */}
-      <GapsPanel study={study} />
+      {/* What's soft — open decisions and gaps, each with Bring it. Absent when nothing is. */}
+      <SoftStrip study={study} />
 
       {/* 2. Hypotheses */}
       <HypothesesSection
@@ -191,20 +197,22 @@ export default function StudyDetailView({ studyId, onNavigate, home = false }: S
 
 // ---------- Gaps ----------
 
-/** Where a gap points. A section with nothing in it isn't rendered, so it falls back to the Design area. */
-function gapElementId(gap: Gap): string {
-  switch (gap.target.type) {
+/** Where a soft item points. A section with nothing in it isn't rendered, so it falls back to the Design area. */
+function targetElementId(target: SoftTarget): string {
+  switch (target.type) {
     case 'hypothesis':
-      return `hypothesis-${gap.target.id}`;
+      return `hypothesis-${target.id}`;
     case 'design_item':
-      return `design-item-${gap.target.id}`;
+      return `design-item-${target.id}`;
+    case 'decision':
+      return `decision-${target.id}`;
     case 'section':
-      return `design-section-${gap.target.kind}`;
+      return `design-section-${target.kind}`;
   }
 }
 
-function jumpTo(gap: Gap): void {
-  const el = document.getElementById(gapElementId(gap)) ?? document.getElementById('study-design');
+function jumpTo(target: SoftTarget): void {
+  const el = document.getElementById(targetElementId(target)) ?? document.getElementById('study-design');
   if (!el) return;
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   el.focus({ preventScroll: true });
@@ -214,31 +222,72 @@ function jumpTo(gap: Gap): void {
 }
 
 /**
- * The quiet "Gaps" panel: what the design doesn't connect yet. Advice only —
- * nothing here blocks a save — so it is collapsed by default and absent when
- * there is nothing to say.
+ * "What's soft": open decisions and the Gaps findings (procedure overrun
+ * included), each with a Bring it toggle that puts it on the next meeting's
+ * agenda. Amber, because soft is the open state, not an error. Absent when
+ * nothing is soft.
  */
-function GapsPanel({ study }: { study: Study }) {
-  const { activeProject } = useUserData();
-  const gaps = useMemo(() => studyGaps(study, activeProject), [study, activeProject]);
-  if (gaps.length === 0) return null;
+function SoftStrip({ study }: { study: Study }) {
+  const { activeProject, toggleAgendaItem } = useUserData();
+  const items = useMemo(() => softItems(study, activeProject), [study, activeProject]);
+  const today = localDateKey(new Date());
+  const meetings = study.meetings ?? [];
+  const next = nextMeeting(meetings, today);
+  const last = lastMeeting(meetings, today);
+  const brought = new Set(next?.agenda.map((a) => a.key) ?? []);
+  if (items.length === 0) return null;
+
+  const picked = items.filter((i) => brought.has(i.key)).length;
 
   return (
-    <details className="study-collapsed-group study-gaps">
-      <summary className="study-collapsed-summary">
-        <Icon name="chevron-right" size={12} />
-        {gaps.length} gap{gaps.length === 1 ? '' : 's'} in the design
-      </summary>
-      <ul className="study-gaps-list">
-        {gaps.map((gap) => (
-          <li key={gap.key}>
-            <button type="button" className="study-gap" onClick={() => jumpTo(gap)}>
-              {gap.message}
-            </button>
-          </li>
-        ))}
+    <section className="soft-strip" aria-labelledby="soft-strip-title">
+      <div className="soft-strip-head">
+        <h2 className="soft-strip-title" id="soft-strip-title">
+          What's soft <span className="study-section-count">{items.length}</span>
+        </h2>
+        {picked > 0 && (
+          <span className="soft-strip-picked">
+            {picked} picked for the next meeting
+            {next?.date ? ` (${formatMeetingDate(next.date, today)})` : ''}
+          </span>
+        )}
+      </div>
+      <ul className="soft-strip-list">
+        {items.map((item) => {
+          const on = brought.has(item.key);
+          // Only items with a timestamp can say they haven't moved.
+          const unknownSince =
+            last?.date && item.updatedAt && localDateKey(new Date(item.updatedAt)) < last.date
+              ? formatMeetingDate(last.date, today)
+              : null;
+          return (
+            <li key={item.key} className="soft-item">
+              <button type="button" className="soft-item-text" onClick={() => jumpTo(item.target)}>
+                <span className="soft-item-what">{item.text}</span>
+                <span className="soft-item-where">
+                  {item.where}
+                  {unknownSince && ` · status unknown since ${unknownSince}`}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`soft-item-bring${on ? ' on' : ''}`}
+                aria-pressed={on}
+                onClick={() => toggleAgendaItem(study.id, item)}
+              >
+                {on ? (
+                  <>
+                    <Icon name="check" size={13} /> Bringing
+                  </>
+                ) : (
+                  'Bring it'
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ul>
-    </details>
+    </section>
   );
 }
 
@@ -1366,7 +1415,11 @@ function DecisionRow({
   };
 
   return (
-    <div className={`decision-row${decision.status === 'open' ? ' decision-row-open' : ''}`}>
+    <div
+      className={`decision-row${decision.status === 'open' ? ' decision-row-open' : ''}`}
+      id={`decision-${decision.id}`}
+      tabIndex={-1}
+    >
       <p className="decision-text">{decision.decision}</p>
 
       {decision.rationale && (

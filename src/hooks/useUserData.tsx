@@ -68,6 +68,7 @@ import {
   type SettleOptions,
 } from '../../api/_design-items';
 import { withThoughts, withoutThoughtLinksTo, withThoughtLinksRestored } from '../../api/_thoughts';
+import { withAgendaToggled, localDateKey, type SoftItem } from '../../api/_meetings';
 import { applyPreferences, resolvePreferences, resolveViewState } from '../lib/preferences';
 import { useUndo, describeItem } from './useUndo';
 
@@ -1778,6 +1779,16 @@ function useUserDataHook() {
     [persistStudy]
   );
 
+  /** Puts a soft item on the next meeting's agenda, or takes it off ("Bring it"). */
+  const toggleAgendaItem = useCallback(
+    (studyId: string, item: Pick<SoftItem, 'key' | 'text' | 'where'>) => {
+      const now = new Date().toISOString();
+      const opts = { today: localDateKey(new Date()), now, newMeetingId: createId() };
+      persistStudy(studyId, (st) => withAgendaToggled(st, item, opts));
+    },
+    [persistStudy]
+  );
+
   const deleteStudy = useCallback(
     (studyId: string) => {
       const current = snapshotProject()?.studies ?? [];
@@ -2709,6 +2720,7 @@ function useUserDataHook() {
     getStudy,
     addStudy,
     updateStudy,
+    toggleAgendaItem,
     deleteStudy,
     linkStudyQuestion,
     unlinkStudyQuestion,

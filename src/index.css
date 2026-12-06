@@ -127,6 +127,8 @@
   --tint-info-hover: rgba(60, 153, 198, 0.22);
   --tint-error-bg: rgba(227, 96, 108, 0.08);
   --tint-error-border: rgba(227, 96, 108, 0.15);
+  --tint-warning-bg: rgba(216, 129, 66, 0.08);
+  --tint-warning-border: rgba(216, 129, 66, 0.30);
 
   /* Typography */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -212,6 +214,8 @@
   --tint-info-hover: rgba(33, 93, 122, 0.16);
   --tint-error-bg: rgba(164, 38, 50, 0.08);
   --tint-error-border: rgba(164, 38, 50, 0.16);
+  --tint-warning-bg: rgba(134, 75, 31, 0.07);
+  --tint-warning-border: rgba(134, 75, 31, 0.30);
 }
 
 * {
@@ -5659,37 +5663,110 @@ textarea.text-input:focus {
 .origin-external .origin-dot { background: var(--text-muted); }
 .origin-unknown { font-weight: 400; color: var(--text-faint); }
 
-/* Gaps: advice, not alarm — muted, collapsed, and every line a link. */
-.study-gaps {
-  margin: -8px 0 24px;
+/* What's soft: what's still open, in amber, because open is a state and not
+   an error. Each row jumps to its spot; Bring it puts it on the next
+   meeting's agenda. */
+.soft-strip {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  background: var(--tint-warning-bg);
+  border: 1px solid var(--tint-warning-border);
+  border-radius: 8px;
 }
 
-.study-gaps-list {
+.soft-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.soft-strip-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--color-warning);
+}
+
+.soft-strip-picked {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.soft-strip-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 
-.study-gap {
-  display: block;
-  width: 100%;
-  text-align: left;
+.soft-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.soft-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding: 6px 10px;
+  text-align: left;
   font: inherit;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-dim);
   background: none;
-  border: 1px solid var(--border-hairline);
-  border-radius: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   cursor: pointer;
 }
 
-.study-gap:hover {
-  color: var(--text-body);
+.soft-item-text:hover {
   background: var(--bg-hover);
+}
+
+.soft-item-what {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-body);
+}
+
+.soft-item-where {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.soft-item-bring {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-warning);
+  background: none;
+  border: 1px solid var(--tint-warning-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-default);
+}
+
+.soft-item-bring:hover {
+  background: var(--tint-warning-bg);
+}
+
+.soft-item-bring.on {
+  color: var(--bg-root);
+  background: var(--color-warning);
+  border-color: var(--color-warning);
 }
 
 .gap-target {

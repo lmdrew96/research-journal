@@ -348,6 +348,8 @@ export const studies = pgTable(
     design: text('design').notNull().default(''),
     // Minutes the Procedure total is held against. NULL = not set.
     targetSessionMinutes: doublePrecision('target_session_minutes'),
+    // Meetings about the study, as JSON (normalized by api/_meetings.ts). NULL = none.
+    meetings: jsonb('meetings'),
     provenance: text('provenance'),
     position: integer('position').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

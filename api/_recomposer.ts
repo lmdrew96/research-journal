@@ -17,6 +17,7 @@ import type {
   HypothesisStatus,
   DecisionStatus,
   Provenance,
+  Meeting,
   ArticleSource,
   Connection,
   ConnectionNodeType,
@@ -34,6 +35,7 @@ import {
   normalizeDesignFields,
   isSessionMinutes,
 } from './_design-items.js';
+import { normalizeMeetings } from './_meetings.js';
 
 // Same rationale as _decomposer.ts: neon's tag-template client doesn't compose
 // across module boundaries cleanly; use `any`.
@@ -69,6 +71,12 @@ const PROVENANCES = new Set<unknown>(['nae', 'coru', 'convergent', 'external']);
  */
 function provenanceField(v: unknown): { provenance?: Provenance } {
   return PROVENANCES.has(v) ? { provenance: v as Provenance } : {};
+}
+
+/** A study's meetings, omitted when there are none. Shared by both paths, like provenanceField. */
+function meetingsField(v: unknown): { meetings?: Meeting[] } {
+  const meetings = normalizeMeetings(v);
+  return meetings.length > 0 ? { meetings } : {};
 }
 
 const ARTICLE_SOURCES = new Set<unknown>(['crossref', 'openalex', 'manual']);
@@ -173,7 +181,7 @@ export function buildRecomposeQueries(sql: SqlClient, userId: string): DeferredQ
         FROM journal_entry_tags jt JOIN tags tg ON jt.tag_id = tg.id
         WHERE tg.user_id = ${userId} ORDER BY jt.position`,
     sql`SELECT s.id, s.client_id, s.project_id, s.title, s.status, s.description, s.design,
-               s.target_session_minutes, s.provenance, s.created_at, s.updated_at
+               s.target_session_minutes, s.meetings, s.provenance, s.created_at, s.updated_at
         FROM studies s JOIN projects p ON s.project_id = p.id
         WHERE p.user_id = ${userId} ORDER BY s.position`,
     // superseded_by and question_id come back as the client ids the blob uses,
@@ -507,6 +515,7 @@ export function assembleAppUserData(results: Row[][]): AppUserData | null {
       linkedQuestions: [],
       hypotheses: [],
       decisions: [],
+      ...meetingsField(r.meetings),
       createdAt: iso(r.created_at),
       updatedAt: iso(r.updated_at),
     };
@@ -937,6 +946,7 @@ export function canonicalizeBlob(blob: any): AppUserData | null {
           } satisfies Decision;
         }),
         ...(designItems.length > 0 ? { designItems } : {}),
+        ...meetingsField(st.meetings),
         createdAt: st.createdAt,
         updatedAt: st.updatedAt ?? st.createdAt,
       };

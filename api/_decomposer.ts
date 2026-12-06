@@ -3,6 +3,7 @@ import { buildRecomposeQueries, assembleAppUserData, canonicalizeBlob, isPage } 
 import { buildIdMapQueries, assembleIdMaps, type IdMaps } from './_id-maps.js';
 import { isWellFormedConnection } from './_connections.js';
 import { isWellFormedDesignItem, isDesignItemStatus, normalizeDesignFields, isSessionMinutes } from './_design-items.js';
+import { normalizeMeetings } from './_meetings.js';
 import { isWellFormedThought } from './_thoughts.js';
 
 // neon's `transaction()` has tightly bounded generics that don't compose
@@ -229,18 +230,20 @@ export function upsertExcerpt(sql: SqlClient, uuid: string, articleUuid: string,
 
 export function upsertStudy(sql: SqlClient, uuid: string, projectUuid: string, s: Any, pos: number) {
   const status = STUDY_STATUSES.has(s.status) ? s.status : 'planned';
+  const meetings = normalizeMeetings(s.meetings);
   return sql`
     INSERT INTO studies (id, client_id, project_id, title, status, description, design,
-                         target_session_minutes, provenance, position, created_at, updated_at)
+                         target_session_minutes, meetings, provenance, position, created_at, updated_at)
     VALUES (${uuid}, ${strOrNull(s.id)}, ${projectUuid}, ${s.title ?? 'Untitled study'},
             ${status}, ${s.description ?? ''}, ${s.design ?? ''},
             ${isSessionMinutes(s.targetSessionMinutes) ? s.targetSessionMinutes : null},
+            ${meetings.length > 0 ? JSON.stringify(meetings) : null}::jsonb,
             ${provenanceOrNull(s.provenance)}, ${pos},
             ${isoOrNow(s.createdAt)}, ${isoOrNow(s.updatedAt ?? s.createdAt)})
     ON CONFLICT (project_id, client_id) DO UPDATE SET
       title = EXCLUDED.title, status = EXCLUDED.status, description = EXCLUDED.description,
       design = EXCLUDED.design, target_session_minutes = EXCLUDED.target_session_minutes,
-      provenance = EXCLUDED.provenance, position = EXCLUDED.position,
+      meetings = EXCLUDED.meetings, provenance = EXCLUDED.provenance, position = EXCLUDED.position,
       created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at
   `;
 }

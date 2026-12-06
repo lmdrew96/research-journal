@@ -341,6 +341,29 @@ async function main() {
       JSON.stringify({ population: 'UD undergrads', languages: 'EN L1, RO L2', inclusion: 'A1–A2', targetN: 40 }));
   prev = next;
 
+  // Meetings: JSON on the study row (api/_meetings.ts). Empty notes are
+  // dropped, the agenda keeps its order, a malformed meeting goes on both paths.
+  next = clone(prev);
+  studyOf(next).meetings = [
+    { id: `ops-m1-${randomUUID()}`, date: '2026-11-17', liked: '', pushed: 'session length',
+      agenda: [{ key: 'gap:over-time', text: 'Runs 15 over', where: 'Procedure' },
+               { key: 'decision:x', text: 'Second reader', where: 'Decisions' }],
+      createdAt: ts(), updatedAt: ts() },
+    { id: `ops-m2-${randomUUID()}`, date: 'someday', agenda: [], revisitLater: true, createdAt: ts(), updatedAt: ts() },
+    { id: '', agenda: [], createdAt: ts() },
+  ];
+  sizes.addMeetings = await step('add meetings to a study', prev, stamp(next));
+  {
+    const stored = studyOf(await recompose(U_DOC));
+    const m = stored?.meetings ?? [];
+    check('meetings reach the study row and read back normalized',
+      m.length === 2 && m[0].liked === undefined && m[0].pushed === 'session length' &&
+        m[0].agenda[1]?.key === 'decision:x' && m[1].date === undefined && m[1].revisitLater === true &&
+        !findFirstDiff(studyOf(canonicalizeBlob(next)), stored),
+      JSON.stringify(m));
+  }
+  prev = next;
+
   // Edit one item's fields in place, then delete the variable with its links.
   next = clone(prev);
   studyOf(next).designItems.find((d: Any) => d.id === measureV2.id).fields.scoring = 'trimmed median ms';

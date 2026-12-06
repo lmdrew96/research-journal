@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.79.0 — 2026-12-05
+
+- Added: a "What's soft" strip at the top of your study lists open decisions and gaps in the design. Tap Bring it to add one to your next meeting with your thesis director
+
 ## v0.78.0 — 2026-12-05
 
 - ThreadNotes now opens to your study. The menu is down to My study, Sources and Search; Threads only lists threads that have something on them, and abandoned studies sit in an Archive under Studies

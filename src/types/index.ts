@@ -271,6 +271,48 @@ export interface Study {
    * `study.designItems ?? []`.
    */
   designItems?: DesignItem[];
+  /**
+   * Meetings about this study (with the thesis director). Optional and omitted
+   * when empty, like designItems. Read it as `study.meetings ?? []`.
+   */
+  meetings?: Meeting[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * One thing to bring to a meeting, copied from "What's soft" when Nae picked
+ * it. A copy rather than a pointer, so the agenda still reads right after the
+ * decision settles or the gap closes.
+ */
+export interface MeetingAgendaItem {
+  /** Which soft item it came from (`decision:<id>`, `gap:<key>`), so the toggle can find it again. */
+  key: string;
+  text: string;
+  /** The section it sits in, as shown. */
+  where: string;
+}
+
+/**
+ * A meeting about a study. Every note field is optional on purpose: a meeting
+ * with nothing written down is fine, and is never shown as overdue.
+ *
+ * Stored as JSON on the study row (api/_meetings.ts normalizes it), so empty
+ * fields are omitted rather than stored as ''.
+ */
+export interface Meeting {
+  id: string;
+  /** Local calendar date, YYYY-MM-DD. Absent until Nae sets one. */
+  date?: string;
+  agenda: MeetingAgendaItem[];
+  /** What he liked or agreed to. */
+  liked?: string;
+  /** What he pushed on. */
+  pushed?: string;
+  /** What Nae is doing next. */
+  nextSteps?: string;
+  /** Parked quietly, with no reminders. */
+  revisitLater?: true;
   createdAt: string;
   updatedAt: string;
 }

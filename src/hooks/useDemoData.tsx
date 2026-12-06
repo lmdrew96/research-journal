@@ -183,6 +183,7 @@ export function DemoDataProvider({ children }: { children: React.ReactNode }) {
     getStudy: () => undefined,
     addStudy: () => '',
     updateStudy: noop,
+    toggleAgendaItem: noop,
     deleteStudy: noop,
     linkStudyQuestion: noop,
     unlinkStudyQuestion: noop,
