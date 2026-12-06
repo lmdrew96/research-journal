@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.78.0 — 2026-12-05
+
+- ThreadNotes now opens to your study. The menu is down to My study, Sources and Search; Threads only lists threads that have something on them, and abandoned studies sit in an Archive under Studies
+
 ## v0.77.1 — 2026-12-05
 
 - Fixed: signing in failed with a server error on the live site

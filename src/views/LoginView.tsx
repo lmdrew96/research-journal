@@ -20,7 +20,7 @@ export default function LoginView() {
     }
     // A full load rather than a state change: the app reads its starting
     // path once, at module load.
-    window.location.replace('/dashboard');
+    window.location.replace('/study');
   };
 
   return (

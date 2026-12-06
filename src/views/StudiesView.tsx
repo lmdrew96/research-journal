@@ -4,6 +4,7 @@ import { useUserData } from '../hooks/useUserData';
 import Icon from '../components/common/Icon';
 import EmptyState from '../components/common/EmptyState';
 import StudyStatusBadge from '../components/studies/StudyStatusBadge';
+import { isArchivedStudy } from '../data/study-status';
 
 interface StudiesViewProps {
   onNavigate: (view: View) => void;
@@ -13,6 +14,8 @@ export default function StudiesView({ onNavigate }: StudiesViewProps) {
   const { studies, addStudy, activeProject } = useUserData();
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
+  const working = studies.filter((s) => !isArchivedStudy(s));
+  const archived = studies.filter(isArchivedStudy);
 
   const create = () => {
     const trimmed = title.trim();
@@ -89,13 +92,29 @@ export default function StudiesView({ onNavigate }: StudiesViewProps) {
         </div>
       )}
 
-      {studies.map((study) => (
+      {working.map((study) => (
         <StudyCard
           key={study.id}
           study={study}
           onOpen={() => onNavigate({ name: 'study-detail', studyId: study.id })}
         />
       ))}
+
+      {/* Abandoned studies keep everything, out of the way. */}
+      {archived.length > 0 && (
+        <section className="studies-archive" aria-labelledby="studies-archive-title">
+          <h2 className="studies-archive-title" id="studies-archive-title">
+            Archive <span className="study-section-count">{archived.length}</span>
+          </h2>
+          {archived.map((study) => (
+            <StudyCard
+              key={study.id}
+              study={study}
+              onOpen={() => onNavigate({ name: 'study-detail', studyId: study.id })}
+            />
+          ))}
+        </section>
+      )}
 
       {studies.length === 0 && !creating && (
         <EmptyState

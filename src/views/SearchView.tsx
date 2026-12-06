@@ -97,7 +97,7 @@ function LocalSearchTab({ onNavigate }: { onNavigate: (view: View) => void }) {
     } else if (result.questionId) {
       onNavigate({ name: 'question-detail', questionId: result.questionId });
     } else if (result.type === 'thought') {
-      // An unlinked thought lives on What I think.
+      // An unlinked thought still lives on What I think so far.
       onNavigate({ name: 'dashboard' });
     }
   };

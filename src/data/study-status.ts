@@ -1,4 +1,4 @@
-import type { StudyStatus } from '../types';
+import type { Study, StudyStatus } from '../types';
 
 /**
  * Study status metadata, shared by the studies index and detail views.
@@ -32,3 +32,16 @@ export const studyStatusColors: Record<StudyStatus, string> = {
   complete: 'var(--status-concluded)',
   abandoned: 'var(--text-ghost)',
 };
+
+/** Abandoned studies leave the working view for the Archive. */
+export const isArchivedStudy = (study: Study): boolean => study.status === 'abandoned';
+
+/**
+ * The study "My study" opens: the most recently touched one that isn't
+ * archived. Null when the project has none, so the caller can offer to start
+ * one.
+ */
+export const currentStudy = (studies: Study[]): Study | null =>
+  studies
+    .filter((s) => !isArchivedStudy(s))
+    .reduce<Study | null>((best, s) => (best && best.updatedAt >= s.updatedAt ? best : s), null);

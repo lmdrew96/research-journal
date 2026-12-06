@@ -22,9 +22,9 @@ export default function LandingView({ onNavigate }: LandingViewProps) {
         <div className="landing-actions">
           <button
             className="landing-btn-primary"
-            onClick={() => onNavigate({ name: 'dashboard' })}
+            onClick={() => onNavigate({ name: 'my-study' })}
           >
-            Go to dashboard
+            Open ThreadNotes
           </button>
           <a href="/demo" className="landing-btn-secondary">
             View demo

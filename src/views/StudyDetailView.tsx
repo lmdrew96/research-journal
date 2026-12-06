@@ -21,7 +21,7 @@ import MarkdownPreview from '../components/common/MarkdownPreview';
 import ConfirmDelete from '../components/common/ConfirmDelete';
 import LinkPicker from '../components/common/LinkPicker';
 import { ConnectionList, ConnectForm } from '../components/connections/Connections';
-import { studyStatusOptions } from '../data/study-status';
+import { studyStatusOptions, currentStudy } from '../data/study-status';
 import { buildChains } from '../lib/revision-chains';
 import {
   DESIGN_ITEM_KINDS,
@@ -47,9 +47,35 @@ import {
 interface StudyDetailViewProps {
   studyId: string;
   onNavigate: (view: View) => void;
+  /** Shown as My study, the home page: no "back to Studies" crumb. */
+  home?: boolean;
 }
 
-export default function StudyDetailView({ studyId, onNavigate }: StudyDetailViewProps) {
+/**
+ * Home (Thesis Workshop): the study being worked on, opened straight away.
+ * Which one is `currentStudy` — the most recently touched study that isn't
+ * archived.
+ */
+export function MyStudyView({ onNavigate }: { onNavigate: (view: View) => void }) {
+  const { studies, activeProject } = useUserData();
+  const study = currentStudy(studies);
+
+  if (!study) {
+    return (
+      <div className="main-inner">
+        <EmptyState
+          icon="orbit"
+          text={`${activeProject.name} has no study in progress. A study is research you're designing yourself: your hypothesis, your design, and the reasoning behind it.`}
+          action={{ label: 'Start a study', onClick: () => onNavigate({ name: 'studies' }) }}
+        />
+      </div>
+    );
+  }
+
+  return <StudyDetailView studyId={study.id} onNavigate={onNavigate} home />;
+}
+
+export default function StudyDetailView({ studyId, onNavigate, home = false }: StudyDetailViewProps) {
   const {
     getStudy,
     updateStudy,
@@ -89,9 +115,11 @@ export default function StudyDetailView({ studyId, onNavigate }: StudyDetailView
 
   return (
     <div className="main-inner">
-      <button className="back-btn" onClick={() => onNavigate({ name: 'studies' })}>
-        <Icon name="arrow-left" size={14} /> Studies
-      </button>
+      {!home && (
+        <button className="back-btn" onClick={() => onNavigate({ name: 'studies' })}>
+          <Icon name="arrow-left" size={14} /> Studies
+        </button>
+      )}
 
       {/* 1. Header */}
       <StudyHeader

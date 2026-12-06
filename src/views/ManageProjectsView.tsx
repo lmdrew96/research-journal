@@ -29,7 +29,7 @@ export default function ManageProjectsView({ onNavigate }: ManageProjectsViewPro
   const handleAdd = (values: { name: string; description: string; icon: string; color: string }) => {
     addProject(values);
     setShowNewForm(false);
-    onNavigate({ name: 'dashboard' });
+    onNavigate({ name: 'my-study' });
   };
 
   const handleUpdate = (projectId: string, values: { name: string; description: string; icon: string; color: string }) => {
@@ -43,16 +43,16 @@ export default function ManageProjectsView({ onNavigate }: ManageProjectsViewPro
 
   const handleSwitch = (projectId: string) => {
     switchProject(projectId);
-    onNavigate({ name: 'dashboard' });
+    onNavigate({ name: 'my-study' });
   };
 
   return (
     <div className="main-inner">
       <button
         className="back-btn"
-        onClick={() => onNavigate({ name: 'dashboard' })}
+        onClick={() => onNavigate({ name: 'my-study' })}
       >
-        <Icon name="arrow-left" size={14} /> Back to What I think
+        <Icon name="arrow-left" size={14} /> Back to my study
       </button>
 
       <div className="view-header">

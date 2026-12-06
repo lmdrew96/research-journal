@@ -21,7 +21,7 @@ import SearchView from './views/SearchView';
 import LibraryView from './views/LibraryView';
 import ArticleDetailView from './views/ArticleDetailView';
 import StudiesView from './views/StudiesView';
-import StudyDetailView from './views/StudyDetailView';
+import StudyDetailView, { MyStudyView } from './views/StudyDetailView';
 import ManageThemesView from './views/ManageThemesView';
 import ManageProjectsView from './views/ManageProjectsView';
 import SettingsView from './views/SettingsView';
@@ -37,7 +37,7 @@ const DEMO_PREFIX = '/demo';
 function pathToView(pathname: string): View {
   // Strip /demo prefix so /demo/sources is treated the same as /sources
   const path = pathname.startsWith(DEMO_PREFIX)
-    ? pathname.slice(DEMO_PREFIX.length) || '/dashboard'
+    ? pathname.slice(DEMO_PREFIX.length) || '/study'
     : pathname;
 
   const [, seg1, seg2] = path.split('/');
@@ -45,6 +45,10 @@ function pathToView(pathname: string): View {
   if (!seg1 || seg1 === '') return { name: 'landing' };
 
   switch (seg1) {
+    // The study is home (Thesis Workshop). What I think so far keeps its
+    // address for old links but is no longer in the nav.
+    case 'study':
+      return { name: 'my-study' };
     case 'dashboard':
       return { name: 'dashboard' };
     // Threads and Sources are the app's words for questions and the Library.
@@ -57,7 +61,7 @@ function pathToView(pathname: string): View {
     }
     // Journal is retired (its entries became thoughts); Export lives in Settings.
     case 'journal':
-      return { name: 'dashboard' };
+      return { name: 'my-study' };
     case 'search': {
       const q = new URLSearchParams(window.location.search).get('q');
       return { name: 'search', initialQuery: q ?? undefined };
@@ -98,6 +102,7 @@ function viewToPath(view: View): string {
   switch (view.name) {
     case 'landing':         return '/';
     case 'dashboard':       return '/dashboard';
+    case 'my-study':        return '/study';
     case 'questions':       return view.themeId
                               ? `/threads?theme=${encodeURIComponent(view.themeId)}`
                               : '/threads';
@@ -160,6 +165,8 @@ function AppContent({ pathPrefix = '' }: { pathPrefix?: string }) {
         return <LandingView onNavigate={navigate} />;
       case 'dashboard':
         return <DashboardView onNavigate={navigate} />;
+      case 'my-study':
+        return <MyStudyView onNavigate={navigate} />;
       case 'questions':
         return <QuestionsView onNavigate={navigate} initialThemeId={currentView.themeId} />;
       case 'question-detail':

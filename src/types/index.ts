@@ -521,6 +521,7 @@ export type ArticleStatus = 'to-read' | 'reading' | 'done';
 export type View =
   | { name: 'landing' }
   | { name: 'dashboard' }
+  | { name: 'my-study' }
   | { name: 'questions'; themeId?: string }
   | { name: 'question-detail'; questionId: string }
   | { name: 'search'; initialQuery?: string }

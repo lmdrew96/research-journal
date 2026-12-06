@@ -13,7 +13,7 @@ interface QuestionsViewProps {
 }
 
 export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsViewProps) {
-  const { themes, thoughts, getAllQuestions, getQuestionData, getArticlesForQuestion, toggleStar, viewState, setViewState } = useUserData();
+  const { themes, thoughts, studies, getAllQuestions, getQuestionData, getArticlesForQuestion, toggleStar, viewState, setViewState } = useUserData();
   // Themes are a label on threads now, not a page of their own: one flat list,
   // narrowed by label. A theme link from elsewhere arrives as the filter.
   const [labelFilter, setLabelFilter] = useState<string | null>(initialThemeId ?? null);
@@ -30,7 +30,23 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
     [setViewState]
   );
 
-  const allThreads = getAllQuestions();
+  // A thread is listed once something is in it. Empty ones read as homework;
+  // they're still in Edit threads & labels.
+  const hasContent = (qId: string): boolean => {
+    const qData = getQuestionData(qId);
+    return (
+      getArticlesForQuestion(qId).length > 0 ||
+      thoughts.some((t) => t.questionIds.includes(qId)) ||
+      studies.some((s) => s.linkedQuestions.includes(qId)) ||
+      qData.notes.length > 0 ||
+      qData.userSources.length > 0 ||
+      qData.starred ||
+      qData.status !== 'not_started'
+    );
+  };
+  const allThreads = getAllQuestions().filter((q) => hasContent(q.id));
+  const hiddenCount = getAllQuestions().length - allThreads.length;
+  const usedLabels = themes.filter((t) => allThreads.some((q) => q.themeId === t.id));
   const threads = labelFilter ? allThreads.filter((q) => q.themeId === labelFilter) : allThreads;
 
   return (
@@ -40,6 +56,8 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
         <h1 className="view-header-title">Threads</h1>
         <p className="view-header-subtitle">
           {allThreads.length} thread{allThreads.length !== 1 ? 's' : ''}: ideas that run across your sources and fill up as you keep thoughts.
+          {hiddenCount > 0 &&
+            ` ${hiddenCount} empty one${hiddenCount === 1 ? ' isn’t' : 's aren’t'} listed until something is in ${hiddenCount === 1 ? 'it' : 'them'}.`}
         </p>
         <button
           className="btn btn-sm"
@@ -50,7 +68,7 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
         </button>
       </div>
 
-      {themes.length > 1 && (
+      {usedLabels.length > 1 && (
         <div className="library-status-pills" role="group" aria-label="Filter threads by label">
           <button
             type="button"
@@ -61,7 +79,7 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
             All
             <span className="library-pill-count">{allThreads.length}</span>
           </button>
-          {themes.map((theme) => (
+          {usedLabels.map((theme) => (
             <button
               key={theme.id}
               type="button"
@@ -71,7 +89,9 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
             >
               <span className="thread-label-dot" style={{ background: theme.color }} aria-hidden="true" />
               {theme.theme}
-              <span className="library-pill-count">{theme.questions.length}</span>
+              <span className="library-pill-count">
+                {allThreads.filter((q) => q.themeId === theme.id).length}
+              </span>
             </button>
           ))}
         </div>
@@ -80,7 +100,7 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
       {threads.length === 0 && (
         <p className="thoughts-empty">
           {allThreads.length === 0
-            ? 'No threads yet. Add one from Edit threads & labels.'
+            ? 'Nothing is on a thread yet. Threads show up here once a source, thought or note is on them.'
             : 'No threads carry this label.'}
         </p>
       )}

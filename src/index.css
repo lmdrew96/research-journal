@@ -446,6 +446,23 @@ body {
   gap: 2px;
 }
 
+.sidebar-nav-more {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.sidebar-nav-more .sidebar-nav-item {
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+.sidebar-nav-more .sidebar-nav-item:hover {
+  color: var(--text-secondary);
+}
+
+.sidebar-nav-more .sidebar-nav-item.active {
+  color: var(--text-heading);
+}
+
 .sidebar-nav-item {
   display: flex;
   align-items: center;
@@ -4784,6 +4801,19 @@ textarea.text-input:focus {
   display: flex;
   gap: 8px;
   margin-top: 10px;
+}
+
+.studies-archive {
+  margin-top: 28px;
+}
+
+.studies-archive-title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+  margin: 0 0 12px;
 }
 
 .study-card {

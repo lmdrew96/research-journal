@@ -11,13 +11,6 @@ interface SidebarProps {
   onNavigate: (view: View) => void;
 }
 
-const statusLabels: { key: string; label: string; color: string }[] = [
-  { key: 'not_started', label: 'Not started', color: 'var(--status-not-started)' },
-  { key: 'exploring', label: 'Exploring', color: 'var(--status-exploring)' },
-  { key: 'has_findings', label: 'Has findings', color: 'var(--status-has-findings)' },
-  { key: 'concluded', label: 'Concluded', color: 'var(--status-concluded)' },
-];
-
 const themeIcons: Record<string, string> = {
   system: 'monitor',
   light: 'sun',
@@ -39,48 +32,34 @@ const syncLabels: Record<string, string> = {
 };
 
 export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
-  const { statusCounts, totalNotes, data, activeProject, themes, thoughts, library, studies, switchProject, syncStatus, backendStatus, visibleProjects } = useUserData();
+  const { data, activeProject, library, switchProject, syncStatus, backendStatus, visibleProjects } = useUserData();
   const { preference, cycle } = useTheme();
   const { account, signOut } = useSession();
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
 
-  // The Reframe's five: where your thinking lands, what it is about, the ideas
-  // that run across sources, your own studies, and finding anything.
+  // Thesis Workshop: the study is home. Meetings joins when it exists.
   const navItems: { icon: string; label: string; view: View; badge?: string }[] = [
-    {
-      icon: 'home',
-      label: 'What I think',
-      view: { name: 'dashboard' },
-    },
+    { icon: 'orbit', label: 'My study', view: { name: 'my-study' } },
     {
       icon: 'book-open',
       label: 'Sources',
       view: { name: 'library' },
       badge: library.length > 0 ? String(library.length) : undefined,
     },
-    {
-      icon: 'clipboard',
-      label: 'Threads',
-      view: { name: 'questions' },
-      badge: String(themes.reduce((sum, t) => sum + t.questions.length, 0)),
-    },
-    {
-      icon: 'orbit',
-      label: 'Studies',
-      view: { name: 'studies' },
-      badge: studies.length > 0 ? String(studies.length) : undefined,
-    },
-    {
-      icon: 'search',
-      label: 'Search',
-      view: { name: 'search' },
-    },
+    { icon: 'search', label: 'Search', view: { name: 'search' } },
+  ];
+
+  // Still here, out of the way: threads are labels now, and abandoned studies
+  // live in the archive at the foot of Studies.
+  const moreItems: { icon: string; label: string; view: View }[] = [
+    { icon: 'clipboard', label: 'Threads', view: { name: 'questions' } },
+    { icon: 'package', label: 'Studies & archive', view: { name: 'studies' } },
   ];
 
   const handleSwitchProject = (projectId: string) => {
     switchProject(projectId);
     setProjectMenuOpen(false);
-    onNavigate({ name: 'dashboard' });
+    onNavigate({ name: 'my-study' });
   };
 
   return (
@@ -139,7 +118,7 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
         )}
       </div>
 
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Main">
         {navItems.map((item) => (
           <button
             key={item.label}
@@ -157,37 +136,20 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
         ))}
       </nav>
 
-      <div className="sidebar-section">
-        <div className="sidebar-section-title">Progress</div>
-        {statusLabels.map((s) => (
-          <div key={s.key} className="sidebar-status-row">
-            <span
-              className="sidebar-status-dot"
-              style={{ background: s.color }}
-            />
-            {s.label}
-            <span className="sidebar-status-count">
-              {statusCounts[s.key as keyof typeof statusCounts]}
+      <nav className="sidebar-nav sidebar-nav-more" aria-label="More">
+        {moreItems.map((item) => (
+          <button
+            key={item.label}
+            className={`sidebar-nav-item ${currentView.name === item.view.name ? 'active' : ''}`}
+            onClick={() => onNavigate(item.view)}
+          >
+            <span className="sidebar-nav-icon">
+              <Icon name={item.icon} size={14} />
             </span>
-          </div>
+            {item.label}
+          </button>
         ))}
-      </div>
-
-      <div className="sidebar-section">
-        <div className="sidebar-section-title">Stats</div>
-        <div className="sidebar-status-row">
-          Notes written
-          <span className="sidebar-status-count">{totalNotes}</span>
-        </div>
-        <div className="sidebar-status-row">
-          Thoughts kept
-          <span className="sidebar-status-count">{thoughts.length}</span>
-        </div>
-        <div className="sidebar-status-row">
-          Sources saved
-          <span className="sidebar-status-count">{library.length}</span>
-        </div>
-      </div>
+      </nav>
 
       <div className="sidebar-footer">
         {backendStatus !== 'unknown' && (
