@@ -349,7 +349,7 @@ Views are controlled via the `View` union type in `types/index.ts` and routed in
 - Services in `src/services/aiSummary.ts` and `src/services/aiSearchPhrases.ts`.
 
 ### Auth
-- Email + password, no provider. `api/_auth.ts` (ported from chaoslimba-v2): PBKDF2-SHA256 600k via Web Crypto, accounts in Postgres `users` (raw SQL, outside the Drizzle schema like `api_keys`), opaque session ids in ThreadNotes' own Upstash Redis under `threadnotes:` behind an HttpOnly `SameSite=Lax` cookie.
+- Email + password, no provider. `api/_auth.ts` (ported from chaoslimba-v2): PBKDF2-SHA256 100k via Web Crypto (deployed Workers reject more; local dev doesn't enforce the cap, so don't trust a local test above it), accounts in Postgres `users` (raw SQL, outside the Drizzle schema like `api_keys`), opaque session ids in ThreadNotes' own Upstash Redis under `threadnotes:` behind an HttpOnly `SameSite=Lax` cookie.
 - A user's id is their former Clerk user id, because every table and `api_keys` key on it. Keep it that way: a new id is an empty account.
 - No sign-up route, on purpose (it would let anyone spend the Anthropic key). `npx tsx --env-file=.env scripts/create-account.mts --email=… --id=…` creates an account or resets its password, asking for the password at a hidden prompt.
 - `src/hooks/useSession.tsx` holds who is signed in; `App.tsx` gates views on it. Every app route calls `getSessionUserId`. The MCP, extension and ThreadBrain still use API keys, not sessions.

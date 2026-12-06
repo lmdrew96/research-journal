@@ -10,6 +10,7 @@ import {
   isRateLimited,
   isValidEmail,
   normalizeEmail,
+  PBKDF2_ITERATIONS,
   publicAccount,
   readCookie,
   SESSION_COOKIE,
@@ -35,7 +36,7 @@ const TIMING_DECOY: User = {
   email: '',
   passwordHash: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   passwordSalt: 'AAAAAAAAAAAAAAAAAAAAAA==',
-  passwordIterations: 600_000,
+  passwordIterations: PBKDF2_ITERATIONS,
   passwordHashAlgo: 'SHA-256',
 };
 

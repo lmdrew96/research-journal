@@ -13,8 +13,10 @@
  * to move. There is no sign-up: accounts are created with
  * scripts/create-account.mts.
  *
- * Workers note: 600k PBKDF2 iterations cost ~60ms of CPU per hash, which needs
- * the Workers Paid plan (Free allows 10ms per request).
+ * Workers note: deployed Workers reject PBKDF2 above 100,000 iterations
+ * ("iteration counts above 100000 are not supported"). Local workerd under
+ * `npm run dev` does NOT enforce the cap, so a local test at a higher count
+ * passes and production then fails on every sign-in. 100k is the ceiling.
  */
 
 import { neon } from '@neondatabase/serverless';
@@ -27,8 +29,12 @@ const rateKey = (scope: string, id: string) => `threadnotes:rl:${scope}:${id}`;
 export const SESSION_COOKIE = 'threadnotes_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
-/** Stored on the row so the cost can be raised later without breaking old hashes. */
-const PBKDF2_ITERATIONS = 600_000;
+/**
+ * The most a deployed Worker allows (see above). Stored on each row, so a
+ * password hashed at another count still verifies by its own count, but
+ * nothing above 100k can be verified on Workers.
+ */
+export const PBKDF2_ITERATIONS = 100_000;
 const PBKDF2_HASH = 'SHA-256';
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
