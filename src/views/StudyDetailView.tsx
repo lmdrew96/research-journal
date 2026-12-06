@@ -12,8 +12,9 @@ import type {
   DesignItemKind,
   VariableRole,
   ConnectionNodeType,
+  StudySection,
 } from '../types';
-import { provenanceOptions } from '../data/provenance';
+import { provenanceOptions, provenanceLabel } from '../data/provenance';
 import { useUserData } from '../hooks/useUserData';
 import Icon from '../components/common/Icon';
 import EmptyState from '../components/common/EmptyState';
@@ -410,6 +411,79 @@ function OriginLine({
   );
 }
 
+/**
+ * The scratch margin under a section: a one-line jot, saved as a thought from
+ * Nae on this study and section, oldest first like notes in a margin. Coru
+ * can read them (journal_get_thoughts carries `section`).
+ */
+function ScratchMargin({ study, section, about }: { study: Study; section: StudySection; about: string }) {
+  const { thoughts, addThought, deleteThought } = useUserData();
+  const [draft, setDraft] = useState('');
+  const jots = thoughts
+    .filter((t) => t.studyId === study.id && t.section === section)
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+  const inputId = `scratch-${study.id}-${section}`;
+
+  const jot = () => {
+    const text = draft.trim();
+    if (!text) return;
+    addThought({ text, provenance: 'nae', studyId: study.id, section });
+    setDraft('');
+  };
+
+  return (
+    <div className="scratch-margin">
+      {jots.length > 0 && (
+        <ul className="scratch-list">
+          {jots.map((t) => (
+            <li key={t.id} className="scratch-jot">
+              <div className="scratch-jot-text">
+                <MarkdownPreview content={t.text} />
+              </div>
+              <span className="scratch-jot-meta">
+                {t.provenance === 'nae' ? 'You' : t.provenance ? provenanceLabel(t.provenance) : ''}
+                {' · '}
+                {new Date(t.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+              </span>
+              <button
+                type="button"
+                className="scratch-jot-delete"
+                aria-label="Delete this jot"
+                title="Delete (you can undo)"
+                onClick={() => deleteThought(t.id)}
+              >
+                <Icon name="trash" size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="scratch-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          jot();
+        }}
+      >
+        <label className="visually-hidden" htmlFor={inputId}>
+          Scratch a thought about {about}
+        </label>
+        <input
+          id={inputId}
+          className="text-input scratch-input"
+          type="text"
+          value={draft}
+          placeholder={`Scratch a thought about ${about}…`}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button type="submit" className="btn btn-sm scratch-jot-btn" disabled={!draft.trim()}>
+          Jot
+        </button>
+      </form>
+    </div>
+  );
+}
+
 // ---------- 1. Header ----------
 
 function StudyHeader({
@@ -704,6 +778,8 @@ function HypothesesSection({
           history, so it is worth writing down before you are sure.
         </p>
       )}
+
+      <ScratchMargin study={study} section="hypothesis" about="the hypothesis" />
     </section>
   );
 }
@@ -2236,6 +2312,10 @@ function DesignKindCard({
             <Icon name="plus" size={12} /> Add {DESIGN_ITEM_NOUNS[kind].toLowerCase()}
           </button>
         ) : null
+      )}
+
+      {chains.length > 0 && (
+        <ScratchMargin study={study} section={kind} about={DESIGN_SECTION_LABELS[kind].toLowerCase()} />
       )}
     </div>
   );

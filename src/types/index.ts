@@ -373,9 +373,17 @@ export interface Thought {
   questionIds: string[];
   /** The study it bears on, if any. */
   studyId: string | null;
+  /**
+   * The part of that study it was jotted under (the scratch margin). Only set
+   * with `studyId`; omitted otherwise, so older data stays byte-comparable.
+   */
+  section?: StudySection;
   createdAt: string;
   updatedAt: string;
 }
+
+/** A part of a study page a thought can sit under: the hypothesis, or a design section. */
+export type StudySection = 'hypothesis' | DesignItemKind;
 
 // Connections — Vertex's idea, folded in: Nae adds only the edges.
 

@@ -28,7 +28,7 @@ import type {
   Thought,
 } from '../src/types/index.js';
 import { isWellFormedConnection } from './_connections.js';
-import { isWellFormedThought } from './_thoughts.js';
+import { isWellFormedThought, sectionField } from './_thoughts.js';
 import {
   isWellFormedDesignItem,
   isDesignItemStatus,
@@ -228,7 +228,7 @@ export function buildRecomposeQueries(sql: SqlClient, userId: string): DeferredQ
         JOIN projects p ON s.project_id = p.id
         LEFT JOIN design_items sup ON i.superseded_by = sup.id
         WHERE p.user_id = ${userId} ORDER BY i.position`,
-    sql`SELECT t.id, t.client_id, t.project_id, t.text, t.provenance,
+    sql`SELECT t.id, t.client_id, t.project_id, t.text, t.provenance, t.section,
                s.client_id AS study_client_id, t.created_at, t.updated_at
         FROM thoughts t
         JOIN projects p ON t.project_id = p.id
@@ -591,6 +591,7 @@ export function assembleAppUserData(results: Row[][]): AppUserData | null {
       articleIds: [],
       questionIds: [],
       studyId: r.study_client_id ?? null,
+      ...sectionField(r.section, r.study_client_id),
       createdAt: iso(r.created_at),
       updatedAt: iso(r.updated_at),
     };
@@ -996,6 +997,7 @@ export function canonicalizeBlob(blob: any): AppUserData | null {
         articleIds: dedup(arr<string>(t.articleIds).filter((id) => allArticles.has(id))),
         questionIds: dedup(arr<string>(t.questionIds).filter((id) => allQuestions.has(id))),
         studyId: t.studyId && allStudies.has(t.studyId) ? t.studyId : null,
+        ...sectionField(t.section, t.studyId && allStudies.has(t.studyId)),
         createdAt: t.createdAt,
         updatedAt: t.updatedAt ?? t.createdAt,
       }));

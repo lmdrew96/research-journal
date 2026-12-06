@@ -139,7 +139,7 @@ Because the decomposer diffs rather than rebuilds, a typical tool call now issue
 | `journal_revise_design_item` | Replace a design item with a new version, keeping history; links follow it | Write |
 | `journal_delete_design_item` | Remove a design item with its history, links and decision pointers | Write |
 | `journal_harvest_thoughts` | Save the thoughts Nae kept at the end of a research chat — each with who it came from | Write |
-| `journal_get_thoughts` | Saved thoughts, filtered by source, question, study, origin or text | Read |
+| `journal_get_thoughts` | Saved thoughts, filtered by source, question, study, origin or text. Scratch-margin jots carry `section` | Read |
 | `journal_update_thought` | Edit a thought's text, origin or links | Write |
 | `journal_delete_thought` | Remove one thought | Write |
 | `journal_add_connection` | Record a typed "because" connection between two items — only when Nae asks | Write |

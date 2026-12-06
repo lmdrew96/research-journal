@@ -1,4 +1,29 @@
-import type { Project, Thought } from '../src/types/index.js';
+import type { Project, StudySection, Thought } from '../src/types/index.js';
+
+/** Where a scratch-margin thought can sit on a study page. */
+export const STUDY_SECTIONS: readonly StudySection[] = [
+  'hypothesis',
+  'framework',
+  'participants',
+  'material',
+  'measure',
+  'step',
+  'variable',
+  'cleaning',
+  'analysis',
+];
+
+export const isStudySection = (v: unknown): v is StudySection =>
+  typeof v === 'string' && (STUDY_SECTIONS as readonly string[]).includes(v);
+
+/**
+ * A thought's section as stored: kept only when it is one and the thought is
+ * on a study. Both recomposer paths and the decomposer use it, so a thought
+ * whose study was deleted loses its section on every path alike.
+ */
+export function sectionField(section: unknown, studyId: unknown): { section?: StudySection } {
+  return studyId && isStudySection(section) ? { section } : {};
+}
 
 /**
  * Thoughts, shared by the app, the MCP and the sync layer — the same way

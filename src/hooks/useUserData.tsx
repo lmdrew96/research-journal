@@ -26,6 +26,7 @@ import type {
   ConnectionNodeType,
   ConnectionRelation,
   Thought,
+  StudySection,
   DesignItem,
   DesignItemFields,
   DesignItemKind,
@@ -2530,6 +2531,8 @@ function useUserDataHook() {
       articleIds?: string[];
       questionIds?: string[];
       studyId?: string | null;
+      /** The part of the study it was jotted under (scratch margin). Needs studyId. */
+      section?: StudySection;
     }): string => {
       const now = new Date().toISOString();
       const thought: Thought = {
@@ -2539,6 +2542,7 @@ function useUserDataHook() {
         articleIds: [...new Set(input.articleIds ?? [])],
         questionIds: [...new Set(input.questionIds ?? [])],
         studyId: input.studyId ?? null,
+        ...(input.studyId && input.section ? { section: input.section } : {}),
         createdAt: now,
         updatedAt: now,
       };

@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.81.0 — 2026-12-05
+
+- Added: a scratch margin under your hypothesis and each part of the design. Type a thought, press Enter, and it's kept there with the date
+
 ## v0.80.0 — 2026-12-05
 
 - Improved: click your hypothesis or any part of the design to edit it right there. It saves as you type, and each day's changes are kept as history. The reasoning behind each item now waits behind "Why?", and the rarer actions moved into a … menu

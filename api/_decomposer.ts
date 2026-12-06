@@ -4,7 +4,7 @@ import { buildIdMapQueries, assembleIdMaps, type IdMaps } from './_id-maps.js';
 import { isWellFormedConnection } from './_connections.js';
 import { isWellFormedDesignItem, isDesignItemStatus, normalizeDesignFields, isSessionMinutes } from './_design-items.js';
 import { normalizeMeetings } from './_meetings.js';
-import { isWellFormedThought } from './_thoughts.js';
+import { isWellFormedThought, sectionField } from './_thoughts.js';
 
 // neon's `transaction()` has tightly bounded generics that don't compose
 // across module boundaries cleanly; use `any` for the tag-template client.
@@ -349,12 +349,14 @@ export function upsertThought(
   sql: SqlClient, uuid: string, projectUuid: string, t: Any, studyFk: string | null, pos: number,
 ) {
   return sql`
-    INSERT INTO thoughts (id, client_id, project_id, text, provenance, study_id, position, created_at, updated_at)
+    INSERT INTO thoughts (id, client_id, project_id, text, provenance, study_id, section, position, created_at, updated_at)
     VALUES (${uuid}, ${strOrNull(t.id)}, ${projectUuid}, ${t.text ?? ''}, ${provenanceOrNull(t.provenance)},
-            (SELECT id FROM studies WHERE id = ${studyFk}::uuid), ${pos},
+            (SELECT id FROM studies WHERE id = ${studyFk}::uuid),
+            ${sectionField(t.section, studyFk).section ?? null}, ${pos},
             ${isoOrNow(t.createdAt)}, ${isoOrNow(t.updatedAt ?? t.createdAt)})
     ON CONFLICT (project_id, client_id) DO UPDATE SET
       text = EXCLUDED.text, provenance = EXCLUDED.provenance, study_id = EXCLUDED.study_id,
+      section = EXCLUDED.section,
       position = EXCLUDED.position, created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at
   `;
 }

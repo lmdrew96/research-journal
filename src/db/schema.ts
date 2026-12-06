@@ -632,6 +632,8 @@ export const thoughts = pgTable(
     text: text('text').notNull().default(''),
     provenance: text('provenance'),
     studyId: uuid('study_id').references(() => studies.id, { onDelete: 'set null' }),
+    // Scratch margin: which part of the study it was jotted under. NULL = none.
+    section: text('section'),
     position: integer('position').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -639,6 +641,10 @@ export const thoughts = pgTable(
   (t) => [
     uniqueIndex('uniq_thoughts_project_client').on(t.projectId, t.clientId),
     check('thought_provenance_values', sql`${t.provenance} IN ('nae','coru','convergent','external')`),
+    check(
+      'thought_section_values',
+      sql`${t.section} IN ('hypothesis','framework','participants','material','measure','step','variable','cleaning','analysis')`,
+    ),
   ],
 );
 

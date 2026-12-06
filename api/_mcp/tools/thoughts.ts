@@ -147,7 +147,9 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
       description:
         'Saved thoughts, newest first, each with who it came from and the sources, questions and ' +
         'study it is about (named, not just ids). Filter by a source, a question, a study, an ' +
-        'origin, or text. Read these before saying what Nae thinks about something.',
+        'origin, or text. Read these before saying what Nae thinks about something. Jots from the ' +
+        "study page's scratch margin carry `section` (hypothesis, framework, participants, material, " +
+        'measure, step, variable, cleaning, analysis): the part of the study they were written under.',
       inputSchema: z.object({
         articleId: z.string().optional().describe('Only thoughts about this article'),
         questionId: z.string().optional().describe('Only thoughts in this question / thread'),

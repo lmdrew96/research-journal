@@ -5147,6 +5147,81 @@ textarea.text-input:focus {
   color: var(--text-faint);
 }
 
+/* Scratch margin: a dashed edge says "not the answer, just thinking". */
+.scratch-margin {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 8px;
+}
+
+.scratch-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.scratch-jot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-body);
+}
+
+.scratch-jot-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.scratch-jot-text p {
+  margin: 0;
+}
+
+.scratch-jot-meta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.scratch-jot-delete {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  color: var(--text-ghost);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.scratch-jot-delete:hover {
+  color: var(--color-danger);
+  background: var(--bg-hover);
+}
+
+@media (pointer: coarse) {
+  .scratch-jot-delete {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.scratch-form {
+  display: flex;
+  gap: 8px;
+}
+
+.scratch-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .origin-make-yours {
   padding: 0;
   font: inherit;
