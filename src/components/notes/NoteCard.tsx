@@ -38,7 +38,7 @@ export default function NoteCard({ note, questionId, onUpdate, onDelete }: NoteC
   }
 
   return (
-    <div className="note-card">
+    <div className="note-card paper index-card">
       <div className="note-card-header">
         <span className="note-card-date">
           {date}

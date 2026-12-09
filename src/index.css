@@ -6864,6 +6864,26 @@ textarea.text-input:focus {
   position: relative;
 }
 
+/* Sheets that lift when they can be opened: a hover tint would grey the paper. */
+.study-card.paper:hover,
+.search-result.paper:hover,
+.scholar-result.paper:hover {
+  background: var(--paper);
+  box-shadow: var(--paper-shadow-lift);
+}
+
+.study-card.index-card .study-card-header {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1.5px solid var(--paper-red);
+}
+
+.note-card.index-card .note-card-header {
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1.5px solid var(--paper-red);
+}
+
 /* Slips: what Coru brought, on plain paper in plain type. */
 .tray-item.slip,
 .tray-item.slip:first-child {

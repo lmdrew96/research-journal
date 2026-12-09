@@ -134,7 +134,7 @@ function StudyCard({ study, onOpen }: { study: Study; onOpen: () => void }) {
   const openDecisions = study.decisions.filter((d) => d.status === 'open').length;
 
   return (
-    <div className="study-card" onClick={onOpen}>
+    <div className="study-card paper index-card" onClick={onOpen}>
       <div className="study-card-header">
         <button type="button" className="study-card-title" onClick={onOpen}>
           {study.title}

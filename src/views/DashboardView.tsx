@@ -356,7 +356,7 @@ function ItemCard({
 function CommentCard({ comment, onNavigate }: { comment: Comment; onNavigate: (view: View) => void }) {
   const { excerpt, article } = comment;
   return (
-    <div className="thought-card wit-comment">
+    <div className="thought-card wit-comment paper clipping">
       <div className="thought-head">
         <OriginBadge provenance={excerptOrigin(excerpt)} />
         <span className="thought-date">

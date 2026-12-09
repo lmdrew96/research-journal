@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.88.3 — 2026-12-08
+
+Thoughts, notes, studies and search results are on paper now too, like the rest of the board.
+
 ## v0.88.2 — 2026-12-08
 
 Behind-the-scenes cleanup now that ThreadNotes runs only on its new host.

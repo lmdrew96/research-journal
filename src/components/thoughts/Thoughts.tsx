@@ -136,7 +136,7 @@ export function ThoughtCard({
   }
 
   return (
-    <div className="thought-card">
+    <div className="thought-card paper">
       <div className="thought-head">
         <OriginBadge provenance={thought.provenance} />
         {thought.kind === 'experience' && <ExperienceTag />}

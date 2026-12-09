@@ -132,7 +132,7 @@ function LocalSearchTab({ onNavigate }: { onNavigate: (view: View) => void }) {
       {results.map((result, i) => (
         <div
           key={i}
-          className="search-result"
+          className="search-result paper"
           role="button"
           tabIndex={0}
           onClick={() => handleResultClick(result)}
@@ -480,7 +480,7 @@ export function ScholarResultCard({
     );
 
   return (
-    <div className="scholar-result">
+    <div className="scholar-result paper">
       <div className="scholar-result-title">
         {paper.url ? (
           <a href={paper.url} target="_blank" rel="noopener noreferrer">
