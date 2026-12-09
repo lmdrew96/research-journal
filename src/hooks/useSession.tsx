@@ -19,6 +19,12 @@ interface SessionValue {
   /** Resolves to an error message, or null on success. */
   signIn: (email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
+  /**
+   * The server stopped recognising the session mid-use. Goes to sign-in like
+   * signing out, but keeps this device's data and unsent edits, which are
+   * pushed once the same account signs back in.
+   */
+  sessionExpired: () => void;
 }
 
 // The last account the server confirmed. Used only when the server can't be
@@ -107,8 +113,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     settle(null);
   }, [settle]);
 
+  const sessionExpired = useCallback(() => {
+    console.warn('[session] The server no longer recognises this session; asking to sign in again.');
+    settle(null);
+  }, [settle]);
+
   return (
-    <SessionContext.Provider value={{ status, account, signIn, signOut }}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={{ status, account, signIn, signOut, sessionExpired }}>
+      {children}
+    </SessionContext.Provider>
   );
 }
 

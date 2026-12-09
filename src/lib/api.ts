@@ -30,7 +30,9 @@ export type RemoteFetch =
   /** The server is reachable and healthy; there is simply no row for this user. */
   | { status: 'empty' }
   /** No usable backend. Never treat this as "the account is empty". */
-  | { status: 'unavailable'; reason: string };
+  | { status: 'unavailable'; reason: string }
+  /** The session is gone (expired, or signed out elsewhere). Unsent edits stay queued. */
+  | { status: 'signed-out' };
 
 export type RemotePush =
   /** Applied. `rev` is the new revision to base the next push on. */
@@ -40,7 +42,8 @@ export type RemotePush =
    * `current` is the blob that won, for the caller to rebase onto.
    */
   | { status: 'conflict'; current: AppUserData; rev: number }
-  | { status: 'unavailable'; reason: string };
+  | { status: 'unavailable'; reason: string }
+  | { status: 'signed-out' };
 
 /**
  * The server puts the concurrency token in the response body (and an ETag).
@@ -70,6 +73,7 @@ export async function fetchRemoteData(): Promise<RemoteFetch> {
     return { status: 'unavailable', reason: `Network error: ${(err as Error).message}` };
   }
 
+  if (res.status === 401) return { status: 'signed-out' };
   if (res.status === 404) return { status: 'empty' };
   if (!res.ok) return { status: 'unavailable', reason: `Server returned ${res.status}` };
 
@@ -111,6 +115,8 @@ export async function pushRemoteData(
     return { status: 'unavailable', reason: `Network error: ${(err as Error).message}` };
   }
 
+  if (res.status === 401) return { status: 'signed-out' };
+
   if (res.status === 409) {
     try {
       const body = (await res.json()) as { current: AppUserData; rev?: number };
@@ -144,7 +150,8 @@ export type OpsPush =
    * The caller falls back to a whole-document push.
    */
   | { status: 'full-sync-required'; reason: string }
-  | { status: 'unavailable'; reason: string };
+  | { status: 'unavailable'; reason: string }
+  | { status: 'signed-out' };
 
 /**
  * Send only what changed.
@@ -170,6 +177,9 @@ export async function pushOpsRemote(
   } catch (err) {
     return { status: 'unavailable', reason: `Network error: ${(err as Error).message}` };
   }
+
+  // Before the JSON check: a 401 is the session, not a missing route.
+  if (res.status === 401) return { status: 'signed-out' };
 
   // A dev server handing back TypeScript source, or a stale bundle hitting a
   // deployment with no PATCH route. Either way, fall back rather than fail.

@@ -184,7 +184,8 @@ function getActiveProject(data: AppUserData): Project {
 }
 
 function useUserDataHook() {
-  const userId = useSession().account?.id;
+  const { account, sessionExpired } = useSession();
+  const userId = account?.id;
   const { pushUndo } = useUndo();
   // Resolved once, at first render. `ownerChanged` means the cached blob
   // belonged to a different account and has been discarded; the mount effect
@@ -301,6 +302,15 @@ function useUserDataHook() {
         continue;
       }
 
+      if (result.status === 'signed-out') {
+        // Nothing was applied, and the edits are already queued in localStorage
+        // (recordSyncState). Signing back in replays them on load.
+        setUnsyncedCount(pendingOpsRef.current.length);
+        setSyncStatus('offline');
+        sessionExpired();
+        return;
+      }
+
       if (result.status === 'ok') {
         serverRevRef.current = result.rev;
         pendingOpsRef.current = pendingOpsRef.current.slice(carried);
@@ -347,7 +357,7 @@ function useUserDataHook() {
     console.error('[sync] Gave up rebasing after', MAX_REBASE_ATTEMPTS, 'attempts.');
     setUnsyncedCount(pendingOpsRef.current.length);
     setSyncStatus('conflict');
-  }, [recordSyncState]);
+  }, [recordSyncState, sessionExpired]);
 
   /**
    * Push right now, skipping the debounce.
@@ -473,6 +483,11 @@ function useUserDataHook() {
       const result = await fetchRemoteData();
       if (cancelled) return;
 
+      if (result.status === 'signed-out') {
+        sessionExpired();
+        return;
+      }
+
       if (result.status === 'unavailable') {
         // Do NOT schedulePush and do NOT let seeded defaults pass for real data.
         // Whatever is on screen came from localStorage (or is a fresh seed), and
@@ -526,12 +541,13 @@ function useUserDataHook() {
           // survives alongside these. That is the whole point: never push the
           // old cache over them.
           let rev = result.rev;
-          let outcome: 'ok' | 'unavailable' | 'unappliable' = 'unappliable';
+          let outcome: 'ok' | 'unavailable' | 'signed-out' | 'unappliable' = 'unappliable';
           let reason = 'gave up after repeated conflicts';
           for (let attempt = 1; attempt <= MAX_REBASE_ATTEMPTS; attempt++) {
             const push = await pushOpsRemote(restoredOps, rev);
             if (push.status === 'ok') { outcome = 'ok'; break; }
             if (push.status === 'unavailable') { outcome = 'unavailable'; reason = push.reason; break; }
+            if (push.status === 'signed-out') { outcome = 'signed-out'; break; }
             if (push.status === 'conflict') { rev = push.rev; continue; }
 
             // The server cannot apply the delta. The whole local copy is only
@@ -542,7 +558,14 @@ function useUserDataHook() {
             const whole = await pushRemoteData(local, rev);
             if (whole.status === 'ok') outcome = 'ok';
             else if (whole.status === 'unavailable') { outcome = 'unavailable'; reason = whole.reason; }
+            else if (whole.status === 'signed-out') outcome = 'signed-out';
             break;
+          }
+
+          if (outcome === 'signed-out') {
+            // Still queued; they replay after the next sign-in.
+            sessionExpired();
+            return;
           }
 
           if (outcome === 'unavailable') {
@@ -587,7 +610,7 @@ function useUserDataHook() {
       }
     })();
     return () => { cancelled = true; };
-  }, [schedulePush, initialLoad, recordSyncState, restoredSync]);
+  }, [schedulePush, initialLoad, recordSyncState, restoredSync, sessionExpired]);
 
   // Re-read localStorage when modified externally (e.g., by the browser extension)
   useEffect(() => {
@@ -623,6 +646,10 @@ function useUserDataHook() {
     const runPoll = async () => {
       if (document.visibilityState !== 'visible') return;
       const result = await fetchRemoteData();
+      if (result.status === 'signed-out') {
+        sessionExpired();
+        return;
+      }
       if (result.status !== 'ok') return;
 
       // Revision, not timestamp. The stamps could not distinguish "someone else
@@ -659,7 +686,7 @@ function useUserDataHook() {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [backendStatus, recordSyncState]); // latestDataRef is a ref (always current); migrateData/saveUserData/fetchRemoteData are module-level stable
+  }, [backendStatus, recordSyncState, sessionExpired]); // latestDataRef is a ref (always current); migrateData/saveUserData/fetchRemoteData are module-level stable
 
   // ── Active project ──
 
@@ -2775,6 +2802,10 @@ function useUserDataHook() {
         setSyncStatus('offline');
         setBackendStatus('unavailable');
         setBackendReason(result.reason);
+      } else if (result.status === 'signed-out') {
+        console.error('[import] Session expired — data was NOT imported. Sign in and import again.');
+        setSyncStatus('offline');
+        sessionExpired();
       } else {
         // A forced push cannot be refused for a stale base, so this is
         // unreachable — but the union has the arm, and silently claiming
@@ -2784,7 +2815,7 @@ function useUserDataHook() {
       }
       return success;
     },
-    [recordSyncState]
+    [recordSyncState, sessionExpired]
   );
 
   return {
