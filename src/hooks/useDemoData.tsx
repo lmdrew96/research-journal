@@ -144,7 +144,7 @@ export function DemoDataProvider({ children }: { children: React.ReactNode }) {
     restoreTheme: noop,
     deletedThemes: [],
     // Question CRUD (no-ops)
-    addQuestion: noop,
+    addQuestion: () => '',
     updateQuestion: noop,
     deleteQuestion: noop,
     relateQuestions: noop,

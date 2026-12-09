@@ -38,8 +38,10 @@ export default function Sidebar({ currentView, onNavigate }: SidebarProps) {
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
 
   // Thesis Workshop: the study is home, meetings are where it gets talked through.
+  // The Workbench sits beside the study: where highlights get lined up behind threads.
   const navItems: { icon: string; label: string; view: View; badge?: string }[] = [
     { icon: 'orbit', label: 'My study', view: { name: 'my-study' } },
+    { icon: 'edit', label: 'Workbench', view: { name: 'workbench' } },
     { icon: 'notebook', label: 'Meetings', view: { name: 'meetings' } },
     {
       icon: 'book-open',

@@ -7,6 +7,7 @@ import Icon from '../components/common/Icon';
 import ActionMenu from '../components/common/ActionMenu';
 import TagPill from '../components/common/TagPill';
 import MarkdownPreview from '../components/common/MarkdownPreview';
+import QuoteInContext from '../components/board/QuoteInContext';
 import { marginaliaExcerptUrl, marginaliaReadUrl } from '../lib/marginalia';
 import ArticleMetadataForm from '../components/library/ArticleMetadataForm';
 import Connections, { ConnectionList, ConnectForm } from '../components/connections/Connections';
@@ -602,17 +603,7 @@ function ExcerptSection({
           id={`excerpt-${ex.id}`}
           className={ex.id === targetId ? 'excerpt-card paper clipping excerpt-card-target' : 'excerpt-card paper clipping'}
         >
-          <div className="excerpt-quote">
-            {ex.contextBefore && <span className="excerpt-context">…{ex.contextBefore} </span>}
-            {ex.contextBefore || ex.contextAfter ? <mark className="excerpt-highlight">{ex.quote}</mark> : ex.quote}
-            {ex.contextAfter && (
-              <span className="excerpt-context">
-                {/^[.,;:!?)\]]/.test(ex.contextAfter) ? '' : ' '}
-                {ex.contextAfter}
-                {/[.!?]["')\]]?$/.test(ex.contextAfter) ? '' : '…'}
-              </span>
-            )}
-          </div>
+          <QuoteInContext excerpt={ex} />
           {editingId === ex.id ? (
             <div className="excerpt-form">
               <textarea

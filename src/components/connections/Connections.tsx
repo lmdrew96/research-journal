@@ -187,23 +187,38 @@ export function ConnectForm({
   itemType,
   itemId,
   label = 'Connect…',
+  onlyTypes,
+  presetTarget,
+  startOpen = false,
+  onClose,
 }: {
   itemType: ConnectionNodeType;
   itemId: string;
   label?: string;
+  /** Limit what the other end can be (the Workbench: threads, highlights, experiences). */
+  onlyTypes?: ConnectionNodeType[];
+  /** Pick the other end up front, e.g. the thread open on the Workbench. */
+  presetTarget?: { type: ConnectionNodeType; id: string };
+  startOpen?: boolean;
+  /** Called when the form closes, saved or cancelled. */
+  onClose?: () => void;
 }) {
   const { activeProject, addConnection } = useUserData();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [choice, setChoice] = useState(RELATION_CHOICES[0].value);
   const [typeFilter, setTypeFilter] = useState<ConnectionNodeType | ''>('');
   const [search, setSearch] = useState('');
-  const [target, setTarget] = useState('');
+  const presetValue = presetTarget ? `${presetTarget.type}:${presetTarget.id}` : '';
+  const [target, setTarget] = useState(presetValue);
   const [because, setBecause] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const candidates = useMemo(
-    () => (open && activeProject ? candidatesIn(activeProject, itemId) : []),
-    [open, activeProject, itemId]
+    () =>
+      open && activeProject
+        ? candidatesIn(activeProject, itemId).filter((c) => !onlyTypes || onlyTypes.includes(c.type))
+        : [],
+    [open, activeProject, itemId, onlyTypes]
   );
   const needle = search.trim().toLowerCase();
   const shown = candidates.filter(
@@ -216,9 +231,10 @@ export function ConnectForm({
     setChoice(RELATION_CHOICES[0].value);
     setTypeFilter('');
     setSearch('');
-    setTarget('');
+    setTarget(presetValue);
     setBecause('');
     setError(null);
+    onClose?.();
   };
 
   const save = () => {
@@ -277,7 +293,7 @@ export function ConnectForm({
             onChange={(e) => setTypeFilter(e.target.value as ConnectionNodeType | '')}
           >
             <option value="">Anything</option>
-            {(Object.keys(NODE_TYPE_LABELS) as ConnectionNodeType[]).map((t) => (
+            {(onlyTypes ?? (Object.keys(NODE_TYPE_LABELS) as ConnectionNodeType[])).map((t) => (
               <option key={t} value={t}>
                 {NODE_TYPE_LABELS[t]}
               </option>
@@ -289,7 +305,7 @@ export function ConnectForm({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search…"
-            autoFocus
+            autoFocus={!presetTarget}
           />
         </div>
         <select
@@ -315,6 +331,7 @@ export function ConnectForm({
 
       <textarea
         aria-label="Because"
+        autoFocus={!!presetTarget}
         className="excerpt-form-comment"
         value={because}
         onChange={(e) => setBecause(e.target.value)}

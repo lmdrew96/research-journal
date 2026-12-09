@@ -6895,3 +6895,239 @@ textarea.text-input:focus {
   line-height: 1;
   color: var(--rel-evidenced);
 }
+
+/* ── Workbench ───────────────────────────────────────────────────────────────
+   The thread's index card pinned left, what's lined up behind it stacked on the
+   right, a drawn line from the card to each. Lines live in an SVG laid over the
+   board; items are paper. No counts, no badges. */
+.workbench-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 28px;
+}
+
+.workbench-picker {
+  flex: 1 1 320px;
+  max-width: 560px;
+}
+
+.workbench-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  column-gap: 110px;
+  align-items: start;
+  margin-bottom: 40px;
+}
+
+.workbench-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.workbench-thread-col,
+.workbench-items {
+  position: relative;
+}
+
+.workbench-thread-card {
+  padding: 30px 18px 14px 16px;
+  transform: rotate(-0.6deg);
+  background:
+    linear-gradient(var(--paper-red), var(--paper-red)) 0 20px / 100% 1.5px no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 27px, var(--paper-rule) 27px 28px) 0 30px / 100% calc(100% - 30px) no-repeat,
+    var(--paper);
+}
+
+.workbench-thread-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text-muted);
+}
+
+.workbench-thread-q {
+  margin: 6px 0 12px;
+  font-family: var(--font-card);
+  font-size: 19px;
+  line-height: 28px;
+  color: var(--text-heading);
+}
+
+.workbench-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 10px;
+}
+
+.workbench-actions .connect-form {
+  flex-basis: 100%;
+}
+
+.workbench-items {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.workbench-relation {
+  font-family: var(--font-hand);
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.workbench-relation--connects_to { color: var(--rel-connects); }
+.workbench-relation--evidenced_by { color: var(--rel-evidenced); }
+.workbench-relation--tension_with { color: var(--rel-tension); }
+.workbench-relation--contradicts { color: var(--rel-contradicts); }
+.workbench-relation--instance_of { color: var(--rel-instance); }
+
+/* Her "because", in her hand, on the board above the item. */
+.workbench-because {
+  margin: 2px 0 8px;
+  font-family: var(--font-hand);
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--text-heading);
+}
+
+.workbench-because .markdown-preview p:last-child {
+  margin-bottom: 0;
+}
+
+.workbench-material {
+  padding: 14px 16px 10px;
+}
+
+.workbench-sticky {
+  background: var(--sticky);
+  border-radius: 1px 1px 8px 1px;
+  transform: rotate(-0.7deg);
+  max-width: 420px;
+}
+
+.workbench-sticky-text {
+  font-family: var(--font-hand);
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--text-heading);
+}
+
+.workbench-mini-card {
+  background:
+    linear-gradient(var(--paper-red), var(--paper-red)) 0 12px / 100% 1.5px no-repeat,
+    var(--paper);
+  padding-top: 20px;
+}
+
+.workbench-mini-q {
+  display: block;
+  padding: 0;
+  margin-top: 4px;
+  border: none;
+  background: none;
+  text-align: left;
+  font-family: var(--font-card);
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--text-heading);
+  cursor: pointer;
+}
+
+.workbench-source {
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-subtle);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.workbench-source:hover,
+.workbench-mini-q:hover {
+  color: var(--text-heading);
+}
+
+.workbench-section {
+  margin-top: 12px;
+}
+
+.workbench-section-title {
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.workbench-loose {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+
+.workbench-gentle {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.workbench-start-thread {
+  margin-top: 10px;
+}
+
+.workbench-jot {
+  flex-basis: 100%;
+  max-width: 420px;
+  padding: 12px;
+  background: var(--sticky);
+}
+
+.workbench-jot-text {
+  width: 100%;
+  min-height: 90px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  resize: vertical;
+  font-family: var(--font-hand);
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--text-heading);
+}
+
+.workbench-jot-text:focus-visible {
+  outline: 2px dashed var(--paper-rule);
+  outline-offset: 4px;
+}
+
+/* Narrow screens: the card sits above the stack and the lines step aside;
+   each item still says its relation in words. */
+@media (max-width: 760px) {
+  .workbench-board {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 28px;
+  }
+
+  .workbench-lines {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workbench-thread-card,
+  .workbench-sticky {
+    transform: none;
+  }
+}

@@ -947,7 +947,7 @@ function useUserDataHook() {
   // ── Question CRUD ──
 
   const addQuestion = useCallback(
-    (themeId: string, question: Omit<ResearchQuestion, 'id'>) => {
+    (themeId: string, question: Omit<ResearchQuestion, 'id'>): string => {
       const newQuestion: ResearchQuestion = { ...question, id: createId() };
       persistProject((p) => ({
         ...p,
@@ -955,6 +955,7 @@ function useUserDataHook() {
           t.id === themeId ? { ...t, questions: [...t.questions, newQuestion] } : t
         ),
       }));
+      return newQuestion.id;
     },
     [persistProject]
   );

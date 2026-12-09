@@ -489,6 +489,8 @@ export interface ProjectViewState {
   expandedTheme?: string | null;
   /** Which question card is open in the Questions view. */
   expandedQuestion?: string | null;
+  /** The thread last open on the Workbench ('unthreaded' for the Unthreaded view). */
+  workbenchThread?: string;
 }
 
 // Library types
@@ -600,6 +602,7 @@ export type View =
   | { name: 'dashboard' }
   | { name: 'my-study' }
   | { name: 'meetings' }
+  | { name: 'workbench' }
   | { name: 'questions'; themeId?: string }
   | { name: 'question-detail'; questionId: string }
   | { name: 'search'; initialQuery?: string }
