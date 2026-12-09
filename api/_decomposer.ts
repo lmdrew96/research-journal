@@ -690,12 +690,26 @@ export function writeUserSettingsPatch(sql: SqlClient, userId: string, op: Any, 
   if ('preferences' in op) patch.preferences = op.preferences ?? null;
   if ('viewState' in op) patch.viewState = op.viewState ?? null;
   const patchJson = Object.keys(patch).length > 0 ? JSON.stringify(patch) : null;
+  // Per-project view state: merged into the stored map; a null entry removes that project's.
+  const vsPatch = op?.viewStatePatch && typeof op.viewStatePatch === 'object' ? (op.viewStatePatch as Record<string, unknown>) : null;
+  const vsSet = vsPatch ? Object.fromEntries(Object.entries(vsPatch).filter(([, v]) => v !== null)) : null;
+  const vsRemove = vsPatch ? Object.keys(vsPatch).filter((k) => vsPatch[k] === null) : [];
+  const vsJson = vsPatch && Object.keys(vsPatch).length > 0 ? JSON.stringify(vsSet) : null;
+  // A first write has nothing to merge into, so it inserts the patch as the whole map.
+  const insertJson = vsJson ? JSON.stringify({ ...patch, viewState: vsSet }) : patchJson;
   return sql`
     INSERT INTO user_settings (user_id, active_project_id, last_modified, preferences, updated_at)
-    VALUES (${userId}, ${activeProjectFk}, ${strOrNull(op?.lastModified)}, ${patchJson}::jsonb, now())
+    VALUES (${userId}, ${activeProjectFk}, ${strOrNull(op?.lastModified)}, ${insertJson}::jsonb, now())
     ON CONFLICT (user_id) DO UPDATE SET
       active_project_id = EXCLUDED.active_project_id, last_modified = EXCLUDED.last_modified,
-      preferences = CASE WHEN EXCLUDED.preferences IS NULL THEN user_settings.preferences
+      preferences = CASE
+        WHEN ${vsJson}::jsonb IS NOT NULL THEN
+          COALESCE(user_settings.preferences, '{}'::jsonb) || COALESCE(${patchJson}::jsonb, '{}'::jsonb)
+            || jsonb_build_object('viewState',
+              ((CASE WHEN jsonb_typeof(user_settings.preferences->'viewState') = 'object'
+                THEN user_settings.preferences->'viewState' ELSE '{}'::jsonb END) || ${vsJson}::jsonb)
+              - ${vsRemove}::text[])
+        WHEN EXCLUDED.preferences IS NULL THEN user_settings.preferences
         ELSE COALESCE(user_settings.preferences, '{}'::jsonb) || EXCLUDED.preferences END,
       updated_at = now()
   `;

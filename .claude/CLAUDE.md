@@ -276,7 +276,7 @@ Two things follow:
 - **The server applies ops with the decomposer's own row writers** (`api/_ops.ts` imports them from `api/_decomposer.ts`). There are now two ways a write reaches the tables and they must produce identical rows; sharing the emitters makes that structural. `scripts/smoke-ops.mts` asserts it by running the same mutation sequence through both paths on two synthetic users and diffing their recomposed state after every step.
 - **Ordinals get their own op.** Inserting at the head of a list shifts every sibling, so without a `move` op, adding one article re-sent all 50 (37KB). A move carries about 60 bytes.
 
-Measured payload on a 50-article account (whole document ~47KB): filter change 202B, edit an article 2.4KB, add an article 3.0KB, add an excerpt 855B, delete an article 314B.
+Measured payload on a 50-article account (whole document ~47KB): filter change ~150B (only the changed project's view state, `viewStatePatch`), edit an article 2.4KB, add an article 3.0KB, add an excerpt 855B, delete an article 314B.
 
 On a rejected push the queued ops are **recomputed** from the rebase — `diffToOps(whatWon, rebased)` — because the originals described a starting point that no longer exists.
 

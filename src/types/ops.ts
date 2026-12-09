@@ -96,6 +96,11 @@ export interface SettingsOp {
   lastModified: string;
   preferences?: AppUserData['preferences'] | null;
   viewState?: AppUserData['viewState'] | null;
+  /**
+   * Only the projects whose view state changed; null removes one. Sent instead
+   * of `viewState` so a filter change stays small however many projects there are.
+   */
+  viewStatePatch?: Record<string, NonNullable<AppUserData['viewState']>[string] | null>;
 }
 
 export type Op = UpsertOp | MoveOp | DeleteOp | SettingsOp;

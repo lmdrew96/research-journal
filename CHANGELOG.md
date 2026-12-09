@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.87.2 — 2026-12-08
+
+- Improved: changing a filter syncs a much smaller update, however many projects you have
+
 ## v0.87.1 — 2026-12-08
 
 - Behind the scenes: the connector's self-test checks theme edits again

@@ -120,6 +120,20 @@ async function main() {
   sizes.viewState = await step('filter change (viewState only)', prev, stamp(next));
   prev = next;
 
+  // 2b. One project's view state dropped while another's stays, with a
+  // preferences change in the same op: the per-project merge must remove only
+  // that key and keep the preferences.
+  next = clone(prev);
+  const other = next.projects.find((p: Any) => p.id !== next.activeProjectId)?.id ?? 'smoke-other';
+  next.viewState = { ...next.viewState, [other]: { libraryFilter: 'all', note: null } };
+  await step('view state for a second project', prev, stamp(next));
+  prev = next;
+  next = clone(prev);
+  delete next.viewState[other];
+  next.preferences = { density: 'compact', motion: 'reduced' };
+  await step('drop one project\'s view state + change preferences', prev, stamp(next));
+  prev = next;
+
   // 3. Add an article with a tag.
   next = clone(prev);
   const newArticleId = `ops-art-${randomUUID()}`;

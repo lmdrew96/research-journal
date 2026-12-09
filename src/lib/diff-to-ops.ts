@@ -1,5 +1,5 @@
 import type { AppUserData, Project, ResearchTheme } from '../types/index.js';
-import type { Op, UpsertOp, MoveOp, DeleteOp } from '../types/ops.js';
+import type { Op, UpsertOp, MoveOp, DeleteOp, SettingsOp } from '../types/ops.js';
 
 /**
  * Turns a (prev, next) pair from a persist updater into entity-level ops.
@@ -123,10 +123,27 @@ export function diffToOps(prev: AppUserData, next: AppUserData): Op[] {
     activeProjectId: next.activeProjectId,
     lastModified: next.lastModified,
     ...(!same(prev.preferences, next.preferences) ? { preferences: next.preferences ?? null } : {}),
-    ...(!same(prev.viewState, next.viewState) ? { viewState: next.viewState ?? null } : {}),
+    ...viewStateChange(prev.viewState, next.viewState),
   });
 
   return ops;
+}
+
+/**
+ * View state is per project. When both sides have it, send only the projects
+ * that changed; otherwise (first set, or cleared) send the whole thing.
+ */
+function viewStateChange(
+  prev: AppUserData['viewState'],
+  next: AppUserData['viewState'],
+): Pick<SettingsOp, 'viewState' | 'viewStatePatch'> {
+  if (same(prev, next)) return {};
+  if (!prev || !next) return { viewState: next ?? null };
+  const patch: NonNullable<SettingsOp['viewStatePatch']> = {};
+  for (const id of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+    if (!same(prev[id], next[id])) patch[id] = next[id] ?? null;
+  }
+  return { viewStatePatch: patch };
 }
 
 function diffThemes(ops: Op[], before: Project | undefined, p: Project, isNew: boolean) {
