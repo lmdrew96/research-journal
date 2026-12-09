@@ -634,6 +634,12 @@ body {
   max-width: var(--content-max-width-wide);
 }
 
+/* My study is the study page without its back button, which was the only
+   thing spacing it from the top. Same breathing room as a view header. */
+.study-home {
+  padding-top: 32px;
+}
+
 /* View header */
 .view-header {
   padding: 32px 0 24px;

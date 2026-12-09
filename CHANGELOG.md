@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.84.2 — 2026-12-08
+
+- Fixed: the top of My study had no breathing room above the study's title
+
 ## v0.84.1 — 2026-12-08
 
 - Fixed: threads with nothing on them yet were hidden from the Threads page without an easy way to see them, so a whole label could seem to vanish. A "Show the empty ones too" button now lists every thread

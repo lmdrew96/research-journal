@@ -133,7 +133,7 @@ export default function StudyDetailView({ studyId, onNavigate, home = false }: S
   }
 
   return (
-    <div className="main-inner main-inner-wide">
+    <div className={`main-inner main-inner-wide${home ? ' study-home' : ''}`}>
       {!home && (
         <button className="back-btn" onClick={() => onNavigate({ name: 'studies' })}>
           <Icon name="arrow-left" size={14} /> Studies
