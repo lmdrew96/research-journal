@@ -178,9 +178,9 @@ export function DemoDataProvider({ children }: { children: React.ReactNode }) {
     deleteExcerpt: noop,
     linkQuestion: noop,
     unlinkQuestion: noop,
-    // Studies — the demo fixture ships none, and every write is a no-op.
-    studies: [],
-    getStudy: () => undefined,
+    // Studies — read from the fixture; every write is a no-op.
+    studies: activeProject.studies ?? [],
+    getStudy: (studyId: string) => (activeProject.studies ?? []).find((st) => st.id === studyId),
     addStudy: () => '',
     updateStudy: noop,
     toggleAgendaItem: noop,
@@ -200,7 +200,10 @@ export function DemoDataProvider({ children }: { children: React.ReactNode }) {
     settleDecision: noop,
     supersedeDecision: () => '',
     deleteDecision: noop,
-    getOpenDecisions: () => [],
+    getOpenDecisions: (studyId?: string) =>
+      (activeProject.studies ?? [])
+        .filter((st) => !studyId || st.id === studyId)
+        .flatMap((st) => st.decisions.filter((d) => d.status === 'open').map((decision) => ({ study: st, decision }))),
     addDesignItem: () => '',
     updateDesignItem: noop,
     reviseDesignItem: () => '',

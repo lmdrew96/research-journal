@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.87.4 — 2026-12-08
+
+- Improved: the demo now opens on a sample study, with thoughts, an experience and connections to explore
+
 ## v0.87.3 — 2026-12-08
 
 - Fixed: if your sign-in runs out while ThreadNotes is open, it asks you to sign in again instead of saying it can't reach the server, and your unsaved changes go up once you're back
