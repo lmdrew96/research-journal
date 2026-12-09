@@ -145,7 +145,14 @@ interface Excerpt {
   createdAt: string;
   source?: 'api' | 'extension' | 'manual' | ExcerptClient;
   page?: number;
+  contextBefore?: string;
+  contextAfter?: string;
 }
+
+/** The text around a highlight, capped so a whole page can't ride along. */
+const CONTEXT_MAX = 2000;
+const contextValue = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim().slice(0, CONTEXT_MAX) : undefined;
 
 interface AppUserData {
   version: number;
@@ -565,6 +572,7 @@ const handle = async (req: Request): Promise<Response> => {
   const items: Array<{
     quote: unknown; comment: unknown; articleTitle: unknown;
     articleDoi: unknown; articleUrl: unknown; articleId: unknown; page: unknown; client: unknown;
+    contextBefore?: unknown; contextAfter?: unknown;
   }> = isBatch ? rawBody : [body];
 
   if (isBatch && items.length > 50) {
@@ -578,6 +586,11 @@ const handle = async (req: Request): Promise<Response> => {
     }
     if (item.page !== undefined && item.page !== null && !isPage(item.page)) {
       return json(400, { error: `Item ${i}: page must be a positive integer` });
+    }
+    for (const key of ['contextBefore', 'contextAfter'] as const) {
+      if (item[key] !== undefined && item[key] !== null && typeof item[key] !== 'string') {
+        return json(400, { error: `Item ${i}: ${key} must be a string` });
+      }
     }
     if (item.client !== undefined && !isExcerptClient(item.client)) {
       return json(400, { error: `Item ${i}: client must be one of ${EXCERPT_CLIENTS.join(', ')}` });
@@ -673,6 +686,11 @@ const handle = async (req: Request): Promise<Response> => {
           source: isExcerptClient(item.client) ? item.client : 'api',
           ...(isPage(page) ? { page } : {}),
         };
+        // The sentence or so around the highlight, when the client sends it (Marginalia).
+        const before = contextValue(item.contextBefore);
+        const after = contextValue(item.contextAfter);
+        if (before) excerpt.contextBefore = before;
+        if (after) excerpt.contextAfter = after;
         article.excerpts.push(excerpt);
         article.updatedAt = now;
 

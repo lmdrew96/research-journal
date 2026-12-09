@@ -4,7 +4,7 @@ import { buildIdMapQueries, assembleIdMaps, type IdMaps } from './_id-maps.js';
 import { isWellFormedConnection } from './_connections.js';
 import { isWellFormedDesignItem, isDesignItemStatus, normalizeDesignFields, isSessionMinutes } from './_design-items.js';
 import { normalizeMeetings } from './_meetings.js';
-import { isWellFormedThought, sectionField } from './_thoughts.js';
+import { isWellFormedThought, kindFields, sectionField } from './_thoughts.js';
 
 // neon's `transaction()` has tightly bounded generics that don't compose
 // across module boundaries cleanly; use `any` for the tag-template client.
@@ -217,13 +217,16 @@ export function upsertArticle(sql: SqlClient, uuid: string, projectUuid: string,
 export function upsertExcerpt(sql: SqlClient, uuid: string, articleUuid: string, e: Any, pos: number) {
   const source = EXCERPT_SOURCES.has(e.source) ? e.source : 'manual';
   return sql`
-    INSERT INTO excerpts (id, client_id, article_id, quote, comment, source, page, provenance, position, created_at)
+    INSERT INTO excerpts (id, client_id, article_id, quote, comment, source, page, provenance,
+                          context_before, context_after, position, created_at)
     VALUES (${uuid}, ${strOrNull(e.id)}, ${articleUuid}, ${e.quote ?? ''},
             ${e.comment ?? ''}, ${source}, ${pageOrNull(e.page)}, ${provenanceOrNull(e.provenance)},
+            ${strOrNull(e.contextBefore)}, ${strOrNull(e.contextAfter)},
             ${pos}, ${isoOrNow(e.createdAt)})
     ON CONFLICT (article_id, client_id) DO UPDATE SET
       quote = EXCLUDED.quote, comment = EXCLUDED.comment, source = EXCLUDED.source,
       page = EXCLUDED.page, provenance = EXCLUDED.provenance,
+      context_before = EXCLUDED.context_before, context_after = EXCLUDED.context_after,
       position = EXCLUDED.position, created_at = EXCLUDED.created_at
   `;
 }
@@ -349,14 +352,18 @@ export function upsertThought(
   sql: SqlClient, uuid: string, projectUuid: string, t: Any, studyFk: string | null, pos: number,
 ) {
   return sql`
-    INSERT INTO thoughts (id, client_id, project_id, text, provenance, study_id, section, pending, position, created_at, updated_at)
+    INSERT INTO thoughts (id, client_id, project_id, text, provenance, study_id, section, pending,
+                          kind, from_excerpt_id, position, created_at, updated_at)
     VALUES (${uuid}, ${strOrNull(t.id)}, ${projectUuid}, ${t.text ?? ''}, ${provenanceOrNull(t.provenance)},
             (SELECT id FROM studies WHERE id = ${studyFk}::uuid),
-            ${sectionField(t.section, studyFk).section ?? null}, ${t.pending === true}, ${pos},
+            ${sectionField(t.section, studyFk).section ?? null}, ${t.pending === true},
+            ${kindFields(t.kind, t.fromExcerptId).kind ?? null}, ${kindFields(t.kind, t.fromExcerptId).fromExcerptId ?? null},
+            ${pos},
             ${isoOrNow(t.createdAt)}, ${isoOrNow(t.updatedAt ?? t.createdAt)})
     ON CONFLICT (project_id, client_id) DO UPDATE SET
       text = EXCLUDED.text, provenance = EXCLUDED.provenance, study_id = EXCLUDED.study_id,
       section = EXCLUDED.section, pending = EXCLUDED.pending,
+      kind = EXCLUDED.kind, from_excerpt_id = EXCLUDED.from_excerpt_id,
       position = EXCLUDED.position, created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at
   `;
 }

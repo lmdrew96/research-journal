@@ -31,6 +31,7 @@ export const CONNECTION_NODE_TYPES: readonly ConnectionNodeType[] = [
   'theme',
   'study',
   'design_item',
+  'experience',
 ];
 
 export const isConnectionRelation = (v: unknown): v is ConnectionRelation =>
@@ -166,6 +167,10 @@ export function resolveConnectionEnd(
         if (d) return { label: `${designItemLabel(d)} (${s.title})`, studyId: s.id };
       }
       return null;
+    }
+    case 'experience': {
+      const t = (project.thoughts ?? []).find((x) => x.id === id && x.kind === 'experience');
+      return t ? { label: t.text, ...(t.studyId ? { studyId: t.studyId } : {}) } : null;
     }
   }
 }

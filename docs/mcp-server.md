@@ -94,7 +94,7 @@ Because the decomposer diffs rather than rebuilds, a typical tool call now issue
 | `journal_add_article` | Create a library article; looks it up in OpenAlex/Crossref first and fills only empty fields, or tags it `unverified-metadata` | Write |
 | `journal_update_article` | Update fields on an existing article | Write |
 | `journal_delete_article` | Permanently remove an article | Write |
-| `journal_add_excerpt` | Add a quote + comment to an article, optionally with who the comment came from (`provenance`) | Write |
+| `journal_add_excerpt` | Add a quote + comment to an article, optionally with who the comment came from (`provenance`) and the text around the quote (`contextBefore`, `contextAfter`) | Write |
 | `journal_update_excerpt` | Edit an excerpt's comment, quote, page or origin (`provenance`; `null` clears it back to the default) | Write |
 | `journal_delete_excerpt` | Remove an excerpt from an article | Write |
 | `journal_add_note` | Append text to an article's notes | Write |
@@ -138,11 +138,11 @@ Because the decomposer diffs rather than rebuilds, a typical tool call now issue
 | `journal_update_design_item` | Edit a design item in place — fields patch, status, links, provenance | Write |
 | `journal_revise_design_item` | Replace a design item with a new version, keeping history; links follow it | Write |
 | `journal_delete_design_item` | Remove a design item with its history, links and decision pointers | Write |
-| `journal_harvest_thoughts` | Save the thoughts Nae kept at the end of a research chat — each with who it came from. They wait in her From Coru tray (`pending: true`) until she keeps or tosses each | Write |
-| `journal_get_thoughts` | Saved thoughts, filtered by source, question, study, origin or text. Scratch-margin jots carry `section` | Read |
-| `journal_update_thought` | Edit a thought's text, origin or links | Write |
-| `journal_delete_thought` | Remove one thought | Write |
-| `journal_add_connection` | Record a typed "because" connection between two items — only when Nae asks | Write |
+| `journal_harvest_thoughts` | Save the thoughts Nae kept at the end of a research chat — each with who it came from. They wait in her From Coru tray (`pending: true`) until she keeps or tosses each. `kind: 'experience'` marks something she lived rather than read | Write |
+| `journal_get_thoughts` | Saved thoughts, filtered by source, question, study, origin, kind (experience or ordinary thought) or text. Scratch-margin jots carry `section` | Read |
+| `journal_update_thought` | Edit a thought's text, origin, kind or links | Write |
+| `journal_delete_thought` | Remove one thought, and any connections to it | Write |
+| `journal_add_connection` | Record a typed "because" connection between two items (experiences included) — only when Nae asks | Write |
 | `journal_get_connections` | List connections, optionally only those touching one item | Read |
 | `journal_delete_connection` | Remove one connection | Write |
 

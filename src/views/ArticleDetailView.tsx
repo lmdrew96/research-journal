@@ -531,6 +531,21 @@ function ExcerptSection({
   onDelete: (articleId: string, excerptId: string) => void;
   onNavigate: (view: View) => void;
 }) {
+  const { thoughts, addThought } = useUserData();
+  // Excerpts whose comment already became an experience, so the button doesn't make a second.
+  const promoted = useMemo(
+    () => new Set(thoughts.filter((t) => t.kind === 'experience' && t.fromExcerptId).map((t) => t.fromExcerptId)),
+    [thoughts],
+  );
+  const promote = (ex: Excerpt) =>
+    addThought({
+      text: ex.comment,
+      // Only Nae can say a moment was hers, so an experience is always from her.
+      provenance: 'nae',
+      kind: 'experience',
+      fromExcerptId: ex.id,
+      articleIds: [articleId],
+    });
   const [showForm, setShowForm] = useState(false);
   const [quote, setQuote] = useState('');
   const [comment, setComment] = useState('');
@@ -587,7 +602,17 @@ function ExcerptSection({
           id={`excerpt-${ex.id}`}
           className={ex.id === targetId ? 'excerpt-card paper clipping excerpt-card-target' : 'excerpt-card paper clipping'}
         >
-          <div className="excerpt-quote">{ex.quote}</div>
+          <div className="excerpt-quote">
+            {ex.contextBefore && <span className="excerpt-context">…{ex.contextBefore} </span>}
+            {ex.contextBefore || ex.contextAfter ? <mark className="excerpt-highlight">{ex.quote}</mark> : ex.quote}
+            {ex.contextAfter && (
+              <span className="excerpt-context">
+                {/^[.,;:!?)\]]/.test(ex.contextAfter) ? '' : ' '}
+                {ex.contextAfter}
+                {/[.!?]["')\]]?$/.test(ex.contextAfter) ? '' : '…'}
+              </span>
+            )}
+          </div>
           {editingId === ex.id ? (
             <div className="excerpt-form">
               <textarea
@@ -665,6 +690,21 @@ function ExcerptSection({
               </a>
             )}
             <ConnectForm itemType="excerpt" itemId={ex.id} />
+            {editingId !== ex.id && ex.comment && (
+              promoted.has(ex.id) ? (
+                <span className="excerpt-source">Saved as my experience</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-labelled"
+                  onClick={() => promote(ex)}
+                  title="This comment is something I lived, not something I read: keep it as an experience"
+                >
+                  <Icon name="lightbulb" size={13} />
+                  It's my experience
+                </button>
+              )
+            )}
             {editingId !== ex.id && (
               <button
                 type="button"

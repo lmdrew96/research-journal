@@ -25,6 +25,7 @@ const NODE_TYPE_LABELS: Record<ConnectionNodeType, string> = {
   theme: 'Label',
   study: 'Study',
   design_item: 'Study design',
+  experience: 'My experience',
 };
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
@@ -44,6 +45,9 @@ function viewForEnd(type: ConnectionNodeType, id: string, end: ResolvedEnd): Vie
       return { name: 'study-detail', studyId: end.studyId! };
     case 'theme':
       return { name: 'questions' };
+    case 'experience':
+      // An experience lives on its study's page when it has one, else with the rest of my thinking.
+      return end.studyId ? { name: 'study-detail', studyId: end.studyId } : { name: 'dashboard' };
   }
 }
 
@@ -66,6 +70,9 @@ function candidatesIn(project: Project, excludeId: string): Candidate[] {
     if (t.deletedAt) continue;
     out.push({ type: 'theme', id: t.id, label: t.theme });
     for (const q of t.questions) out.push({ type: 'question', id: q.id, label: q.q });
+  }
+  for (const t of project.thoughts ?? []) {
+    if (t.kind === 'experience' && !t.pending) out.push({ type: 'experience', id: t.id, label: `My experience: ${clip(t.text, 90)}` });
   }
   for (const s of project.studies ?? []) {
     out.push({ type: 'study', id: s.id, label: s.title });

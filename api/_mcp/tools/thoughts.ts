@@ -4,6 +4,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { readData, writeData, getActiveProject, getActiveProjectOrNull, liveThemes, type McpContext } from '../store.js';
 import type { Project, Provenance, Thought } from '../../../src/types/index.js';
 import { ok, okEmpty, err, notFound } from '../envelope.js';
+import { pruneConnectionsTo } from '../../_connections.js';
+import { kindFields } from '../../_thoughts.js';
 
 /**
  * Thoughts — the Reframe: ThreadNotes is where research chats land.
@@ -37,6 +39,12 @@ const LINK_FIELDS = {
     .describe('Questions (shown as Threads in the app) it belongs to — ids from journal_get_questions'),
   studyId: z.string().nullable().optional().describe('The study it bears on, if any'),
 };
+
+const KIND_FIELD =
+  "'experience' when it is something Nae LIVED — a classroom moment, how a language felt to " +
+  'learn, something she saw a learner do — rather than an idea about what she read. Experiences ' +
+  'are evidence of their own and can be connected to sources and questions. Leave out for an ' +
+  'ordinary thought.';
 
 const NO_PROJECTS_MSG =
   'No projects yet — create one in the app (Manage Projects) or with journal_add_project.';
@@ -101,6 +109,7 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
             z.object({
               text: z.string().min(1).describe(TEXT_FIELD),
               provenance: PROVENANCE.describe(ORIGIN_FIELD),
+              kind: z.literal('experience').optional().describe(KIND_FIELD),
               ...LINK_FIELDS,
             }),
           )
@@ -129,6 +138,7 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
         studyId: t.studyId ?? null,
         // Nothing Coru writes shows in the study until Nae keeps it.
         pending: true,
+        ...kindFields(t.kind ?? null, null),
         createdAt: now,
         updatedAt: now,
       }));
@@ -136,7 +146,9 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
       project.thoughts = [...made, ...(project.thoughts ?? [])];
       await writeData(ctx.userId, data);
 
-      const lines = made.map((t) => `- [${t.provenance}] ${clip(t.text)}`).join('\n');
+      const lines = made
+        .map((t) => `- [${t.provenance}]${t.kind === 'experience' ? ' (experience)' : ''} ${clip(t.text)}`)
+        .join('\n');
       return ok(project, `Saved ${made.length} thought(s) to the From Coru tray in "${project.name}", waiting for Nae to keep or toss:\n\n${lines}`, {
         thoughtIds: made.map((t) => t.id),
       });
@@ -153,18 +165,25 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
         'study it is about (named, not just ids). Filter by a source, a question, a study, an ' +
         'origin, or text. Read these before saying what Nae thinks about something. Jots from the ' +
         "study page's scratch margin carry `section` (hypothesis, framework, participants, material, " +
-        'measure, step, variable, cleaning, analysis): the part of the study they were written under.',
+        'measure, step, variable, cleaning, analysis): the part of the study they were written under. ' +
+        "Things Nae lived rather than read carry kind: 'experience' (and fromExcerptId when she " +
+        'promoted one from a comment on an excerpt); filter on `kind` to get only those or only ' +
+        'ordinary thoughts.',
       inputSchema: z.object({
         articleId: z.string().optional().describe('Only thoughts about this article'),
         questionId: z.string().optional().describe('Only thoughts in this question / thread'),
         studyId: z.string().optional().describe('Only thoughts bearing on this study'),
         provenance: PROVENANCE.optional().describe('Only thoughts with this origin'),
+        kind: z
+          .enum(['experience', 'thought'])
+          .optional()
+          .describe("'experience' for only her experiences, 'thought' for only ordinary thoughts"),
         query: z.string().optional().describe('Case-insensitive text match'),
         limit: z.number().int().min(1).max(200).default(50),
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ articleId, questionId, studyId, provenance, query, limit }) => {
+    async ({ articleId, questionId, studyId, provenance, kind, query, limit }) => {
       const data = await readData(ctx.userId);
       const project = getActiveProjectOrNull(data);
       if (!project) return okEmpty(NO_PROJECTS_MSG, { thoughts: [] });
@@ -175,6 +194,7 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
         .filter((t) => !questionId || t.questionIds.includes(questionId))
         .filter((t) => !studyId || t.studyId === studyId)
         .filter((t) => !provenance || t.provenance === provenance)
+        .filter((t) => !kind || (kind === 'experience') === (t.kind === 'experience'))
         .filter((t) => !needle || t.text.toLowerCase().includes(needle))
         .slice(0, limit)
         .map((t) => describeThought(project, t));
@@ -190,17 +210,22 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
     {
       title: 'Update Thought',
       description:
-        'Edits a saved thought: its text, its origin, or what it links to. Only provided fields ' +
-        'change; a links list replaces that list. Only when Nae asks.',
+        'Edits a saved thought: its text, its origin, whether it is an experience, or what it ' +
+        'links to. Only provided fields change; a links list replaces that list. Only when Nae asks.',
       inputSchema: z.object({
         thoughtId: z.string().describe('The thought ID'),
         text: z.string().min(1).optional().describe(TEXT_FIELD),
         provenance: PROVENANCE.nullable().optional().describe(`${ORIGIN_FIELD} Pass null to clear.`),
+        kind: z
+          .literal('experience')
+          .nullable()
+          .optional()
+          .describe(`${KIND_FIELD} Pass null to make it an ordinary thought again.`),
         ...LINK_FIELDS,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
-    async ({ thoughtId, text, provenance, articleIds, questionIds, studyId }) => {
+    async ({ thoughtId, text, provenance, kind, articleIds, questionIds, studyId }) => {
       const data = await readData(ctx.userId);
       const project = getActiveProject(data);
       const thought = (project.thoughts ?? []).find((t) => t.id === thoughtId);
@@ -215,6 +240,17 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
         if (provenance === null) delete thought.provenance;
         else thought.provenance = provenance;
         changed.push('provenance');
+      }
+      if (kind !== undefined) {
+        if (kind === null) {
+          // Connections can only end on an experience; an ordinary thought can't hold them.
+          if (pruneConnectionsTo(project, new Set([thoughtId])) > 0) changed.push('connections removed');
+          delete thought.kind;
+          delete thought.fromExcerptId;
+        } else {
+          thought.kind = kind;
+        }
+        changed.push('kind');
       }
       if (articleIds !== undefined) { thought.articleIds = [...new Set(articleIds)]; changed.push('articleIds'); }
       if (questionIds !== undefined) { thought.questionIds = [...new Set(questionIds)]; changed.push('questionIds'); }
@@ -246,8 +282,10 @@ export function registerThoughtTools(server: McpServer, ctx: McpContext): void {
       const rest = list.filter((t) => t.id !== thoughtId);
       if (rest.length > 0) project.thoughts = rest;
       else delete project.thoughts;
+      const links = pruneConnectionsTo(project, new Set([thoughtId]));
       await writeData(ctx.userId, data);
-      return ok(project, `Deleted thought:\n\n> ${clip(gone.text, 200)}`, { deletedThoughtId: thoughtId });
+      const also = links > 0 ? ` Also removed ${links} connection(s) to it.` : '';
+      return ok(project, `Deleted thought:\n\n> ${clip(gone.text, 200)}${also}`, { deletedThoughtId: thoughtId });
     },
   );
 }

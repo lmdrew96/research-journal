@@ -28,7 +28,7 @@ import type {
   Thought,
 } from '../src/types/index.js';
 import { isWellFormedConnection } from './_connections.js';
-import { isWellFormedThought, sectionField } from './_thoughts.js';
+import { isWellFormedThought, kindFields, sectionField } from './_thoughts.js';
 import {
   isWellFormedDesignItem,
   isDesignItemStatus,
@@ -110,6 +110,18 @@ function iso(v: unknown): string {
  * Child rows are ordered by `position` so per-parent array order matches the
  * blob arrays the decomposer was fed.
  */
+/**
+ * An excerpt's surrounding text as stored: each side present only when it is a
+ * non-empty string, so excerpts without context stay byte-comparable. Both
+ * recomposer paths use it, which keeps the decomposer's diff exact.
+ */
+function contextFields(before: unknown, after: unknown): { contextBefore?: string; contextAfter?: string } {
+  return {
+    ...(typeof before === 'string' && before !== '' ? { contextBefore: before } : {}),
+    ...(typeof after === 'string' && after !== '' ? { contextAfter: after } : {}),
+  };
+}
+
 export function buildRecomposeQueries(sql: SqlClient, userId: string): DeferredQuery[] {
   return [
     sql`SELECT s.last_modified, s.preferences, p.client_id AS active_project_client_id
@@ -156,7 +168,8 @@ export function buildRecomposeQueries(sql: SqlClient, userId: string): DeferredQ
                a.unpaywall_url, a.unpaywall_checked_at, a.source, a.saved_at, a.updated_at
         FROM library_articles a JOIN projects p ON a.project_id = p.id
         WHERE p.user_id = ${userId} ORDER BY a.position`,
-    sql`SELECT e.client_id, e.article_id, e.quote, e.comment, e.source, e.page, e.provenance, e.created_at
+    sql`SELECT e.client_id, e.article_id, e.quote, e.comment, e.source, e.page, e.provenance,
+               e.context_before, e.context_after, e.created_at
         FROM excerpts e
         JOIN library_articles a ON e.article_id = a.id
         JOIN projects p ON a.project_id = p.id
@@ -229,6 +242,7 @@ export function buildRecomposeQueries(sql: SqlClient, userId: string): DeferredQ
         LEFT JOIN design_items sup ON i.superseded_by = sup.id
         WHERE p.user_id = ${userId} ORDER BY i.position`,
     sql`SELECT t.id, t.client_id, t.project_id, t.text, t.provenance, t.section, t.pending,
+               t.kind, t.from_excerpt_id,
                s.client_id AS study_client_id, t.created_at, t.updated_at
         FROM thoughts t
         JOIN projects p ON t.project_id = p.id
@@ -473,6 +487,7 @@ export function assembleAppUserData(results: Row[][]): AppUserData | null {
       source: r.source as Excerpt['source'],
       ...(typeof r.page === 'number' ? { page: r.page } : {}),
       ...provenanceField(r.provenance),
+      ...contextFields(r.context_before, r.context_after),
     });
   }
 
@@ -593,6 +608,7 @@ export function assembleAppUserData(results: Row[][]): AppUserData | null {
       studyId: r.study_client_id ?? null,
       ...sectionField(r.section, r.study_client_id),
       ...(r.pending === true ? { pending: true as const } : {}),
+      ...kindFields(r.kind, r.from_excerpt_id),
       createdAt: iso(r.created_at),
       updatedAt: iso(r.updated_at),
     };
@@ -842,6 +858,7 @@ export function canonicalizeBlob(blob: any): AppUserData | null {
           source: EXCERPT_SOURCES.has(ex.source) ? ex.source : 'manual',
           ...(isPage(ex.page) ? { page: ex.page } : {}),
           ...provenanceField(ex.provenance),
+          ...contextFields(ex.contextBefore, ex.contextAfter),
         })),
         linkedQuestions: dedup(arr<string>(a.linkedQuestions).filter((q) => knownQuestions.has(q))),
         // Legacy 'key-source' is not in ARTICLE_STATUSES, so it lands on
@@ -1000,6 +1017,7 @@ export function canonicalizeBlob(blob: any): AppUserData | null {
         studyId: t.studyId && allStudies.has(t.studyId) ? t.studyId : null,
         ...sectionField(t.section, t.studyId && allStudies.has(t.studyId)),
         ...(t.pending === true ? { pending: true as const } : {}),
+        ...kindFields(t.kind, t.fromExcerptId),
         createdAt: t.createdAt,
         updatedAt: t.updatedAt ?? t.createdAt,
       }));

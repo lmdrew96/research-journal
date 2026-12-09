@@ -270,6 +270,9 @@ export const excerpts = pgTable(
     // Who the comment came from (Provenance). NULL means not set; the app then
     // shows a default by source — see excerptOrigin in src/data/provenance.ts.
     provenance: text('provenance'),
+    // A sentence or two either side of the quote in the source, when known.
+    contextBefore: text('context_before'),
+    contextAfter: text('context_after'),
     position: integer('position').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -609,8 +612,8 @@ export const connections = pgTable(
   },
   (t) => [
     uniqueIndex('uniq_connections_project_client').on(t.projectId, t.clientId),
-    check('connection_from_type_values', sql`${t.fromType} IN ('article','excerpt','question','hypothesis','theme','study','design_item')`),
-    check('connection_to_type_values', sql`${t.toType} IN ('article','excerpt','question','hypothesis','theme','study','design_item')`),
+    check('connection_from_type_values', sql`${t.fromType} IN ('article','excerpt','question','hypothesis','theme','study','design_item','experience')`),
+    check('connection_to_type_values', sql`${t.toType} IN ('article','excerpt','question','hypothesis','theme','study','design_item','experience')`),
     check('connection_relation_values', sql`${t.relation} IN ('connects_to','tension_with','instance_of','contradicts','evidenced_by')`),
   ],
 );
@@ -636,6 +639,10 @@ export const thoughts = pgTable(
     section: text('section'),
     // From Coru tray: harvested, not yet kept or tossed.
     pending: boolean('pending').notNull().default(false),
+    // ThoughtKind: NULL = an ordinary thought, 'experience' = Nae's own observation.
+    kind: text('kind'),
+    // Client id of the excerpt whose comment it was promoted from. Not an FK.
+    fromExcerptId: text('from_excerpt_id'),
     position: integer('position').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -647,6 +654,7 @@ export const thoughts = pgTable(
       'thought_section_values',
       sql`${t.section} IN ('hypothesis','framework','participants','material','measure','step','variable','cleaning','analysis')`,
     ),
+    check('thought_kind_values', sql`${t.kind} IN ('experience')`),
   ],
 );
 

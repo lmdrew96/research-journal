@@ -2,6 +2,11 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.87.0 — 2026-12-08
+
+- Added: experiences. A comment on a highlight that's something you lived, not something you read, can be kept as "My experience" and connected to threads, sources and other experiences
+- Added: highlights show the sentence or so around the quote, in quieter text, when it's known
+
 ## v0.86.0 — 2026-12-08
 
 - Improved: threads are ruled index cards, sources and highlights are taped clippings, meetings are cards with the next one pinned up, and your study's scratch jots are sticky notes

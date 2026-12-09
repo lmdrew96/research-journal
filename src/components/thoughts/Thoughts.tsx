@@ -1,3 +1,4 @@
+import { ConnectForm, ConnectionList } from '../connections/Connections';
 import { useState } from 'react';
 import type { Provenance, Thought, View } from '../../types';
 import { useUserData } from '../../hooks/useUserData';
@@ -32,6 +33,11 @@ export function OriginBadge({ provenance }: { provenance?: Provenance }) {
       {provenance ? provenanceLabel(provenance) : 'Origin not recorded'}
     </span>
   );
+}
+
+/** Marks a thought as something Nae lived rather than read. */
+export function ExperienceTag() {
+  return <span className="experience-tag">My experience</span>;
 }
 
 export default function ThoughtsSection({
@@ -133,6 +139,7 @@ export function ThoughtCard({
     <div className="thought-card">
       <div className="thought-head">
         <OriginBadge provenance={thought.provenance} />
+        {thought.kind === 'experience' && <ExperienceTag />}
         <span className="thought-date">{formatDate(thought.createdAt)}</span>
       </div>
       <div className={folded ? 'thought-text-folded' : undefined}>
@@ -183,7 +190,10 @@ export function ThoughtCard({
         </div>
       )}
 
+      {thought.kind === 'experience' && <ConnectionList itemId={thought.id} onNavigate={onNavigate} />}
+
       <div className="thought-actions">
+        {thought.kind === 'experience' && <ConnectForm itemType="experience" itemId={thought.id} />}
         <button type="button" className="btn btn-sm btn-labelled" onClick={() => setEditing(true)}>
           <Icon name="edit" size={12} /> Edit
         </button>

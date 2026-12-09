@@ -30,7 +30,7 @@ import MarkdownPreview from '../components/common/MarkdownPreview';
 import ConfirmDelete from '../components/common/ConfirmDelete';
 import LinkPicker from '../components/common/LinkPicker';
 import ActionMenu from '../components/common/ActionMenu';
-import { OriginBadge } from '../components/thoughts/Thoughts';
+import { ExperienceTag, OriginBadge } from '../components/thoughts/Thoughts';
 import { ConnectionList, ConnectForm } from '../components/connections/Connections';
 import { studyStatusOptions, currentStudy } from '../data/study-status';
 import { buildChains } from '../lib/revision-chains';
@@ -745,6 +745,7 @@ function FromCoruTray({ study }: { study: Study }) {
             const selectId = `tray-section-${t.id}`;
             return (
               <li key={t.id} className="tray-item paper slip">
+                {t.kind === 'experience' && <ExperienceTag />}
                 <MarkdownPreview content={t.text} />
                 {t.provenance && t.provenance !== 'coru' && (
                   <span className="rail-sub">Origin: {provenanceLabel(t.provenance)}</span>
@@ -758,7 +759,7 @@ function FromCoruTray({ study }: { study: Study }) {
                   value={section}
                   onChange={(e) => setChoice((c) => ({ ...c, [t.id]: e.target.value as StudySection | '' }))}
                 >
-                  <option value="">Keep it under…</option>
+                  <option value="">{t.kind === 'experience' ? 'Keep as it is, or under…' : 'Keep it under…'}</option>
                   {STUDY_SECTIONS.map((s) => (
                     <option key={s} value={s}>
                       {sectionTitle(s)}
@@ -769,8 +770,11 @@ function FromCoruTray({ study }: { study: Study }) {
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
-                    disabled={!section}
-                    onClick={() => section && keepThought(t.id, study.id, section)}
+                    // An experience can be kept as it is; a thought needs a place in the study.
+                    disabled={!section && t.kind !== 'experience'}
+                    onClick={() =>
+                      section ? keepThought(t.id, study.id, section) : t.kind === 'experience' && keepThought(t.id)
+                    }
                   >
                     Keep
                   </button>

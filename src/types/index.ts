@@ -383,9 +383,22 @@ export interface Thought {
    * The app shows pending thoughts only in the tray. Present only when true.
    */
   pending?: true;
+  /**
+   * What kind of thought it is. Absent is an ordinary thought; 'experience' is
+   * one of Nae's own observations ("on meds, sparks fade"), which the Workbench
+   * shows as a sticky note and connections can point to.
+   */
+  kind?: ThoughtKind;
+  /**
+   * The excerpt whose comment this was promoted from, by client id. Provenance
+   * only; not a link, so a deleted excerpt leaves it dangling harmlessly.
+   */
+  fromExcerptId?: string;
   createdAt: string;
   updatedAt: string;
 }
+
+export type ThoughtKind = 'experience';
 
 /** A part of a study page a thought can sit under: the hypothesis, or a design section. */
 export type StudySection = 'hypothesis' | DesignItemKind;
@@ -399,7 +412,9 @@ export type ConnectionNodeType =
   | 'hypothesis'
   | 'theme'
   | 'study'
-  | 'design_item';
+  | 'design_item'
+  /** A thought with kind 'experience' (Nae's own observation). */
+  | 'experience';
 
 export type ConnectionRelation =
   | 'connects_to'
@@ -562,6 +577,13 @@ export interface Excerpt {
    * than null so older data stays byte-comparable.
    */
   provenance?: Provenance;
+  /**
+   * The text just before and after the quote in the source (a sentence or two
+   * each), so the highlight can be read in context. Sent by readers that know
+   * it (Marginalia) or backfilled from an uploaded PDF. Present only when known.
+   */
+  contextBefore?: string;
+  contextAfter?: string;
 }
 
 /**

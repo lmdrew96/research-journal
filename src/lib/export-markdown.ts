@@ -164,7 +164,7 @@ export function exportAllAsMarkdown(userData: Project): string {
     lines.push('');
     for (const t of thoughts) {
       const who = t.provenance ? provenanceLabel(t.provenance) : 'Origin not recorded';
-      lines.push(`### ${who} · ${t.createdAt.slice(0, 10)}`);
+      lines.push(`### ${who}${t.kind === 'experience' ? ' · My experience' : ''} · ${t.createdAt.slice(0, 10)}`);
       lines.push('');
       lines.push(t.text);
       lines.push('');

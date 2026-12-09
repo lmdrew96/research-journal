@@ -1,4 +1,4 @@
-import type { Project, StudySection, Thought } from '../src/types/index.js';
+import type { Project, StudySection, Thought, ThoughtKind } from '../src/types/index.js';
 
 /** Where a scratch-margin thought can sit on a study page. */
 export const STUDY_SECTIONS: readonly StudySection[] = [
@@ -24,6 +24,23 @@ export const isStudySection = (v: unknown): v is StudySection =>
 export function sectionField(section: unknown, studyId: unknown): { section?: StudySection } {
   return studyId && isStudySection(section) ? { section } : {};
 }
+
+export const isThoughtKind = (v: unknown): v is ThoughtKind => v === 'experience';
+
+/**
+ * A thought's kind and promoted-from excerpt as stored: present only when set,
+ * so ordinary thoughts stay byte-comparable with older data. Used by both
+ * recomposer paths, the same way as sectionField.
+ */
+export function kindFields(kind: unknown, fromExcerptId: unknown): { kind?: ThoughtKind; fromExcerptId?: string } {
+  return {
+    ...(isThoughtKind(kind) ? { kind } : {}),
+    ...(typeof fromExcerptId === 'string' && fromExcerptId !== '' ? { fromExcerptId } : {}),
+  };
+}
+
+/** Experiences only. */
+export const isExperience = (t: Pick<Thought, 'kind'>): boolean => t.kind === 'experience';
 
 /**
  * Thoughts, shared by the app, the MCP and the sync layer — the same way

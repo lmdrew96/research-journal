@@ -29,6 +29,7 @@ import type {
   Meeting,
   MeetingAgendaItem,
   StudySection,
+  ThoughtKind,
   DesignItem,
   DesignItemFields,
   DesignItemKind,
@@ -70,7 +71,7 @@ import {
   withDecisionSettled,
   type SettleOptions,
 } from '../../api/_design-items';
-import { withThoughts, withoutThoughtLinksTo, withThoughtLinksRestored } from '../../api/_thoughts';
+import { withThoughts, withoutThoughtLinksTo, withThoughtLinksRestored, kindFields } from '../../api/_thoughts';
 import { withAgendaToggled, localDateKey, normalizeMeetings, type SoftItem } from '../../api/_meetings';
 import { applyPreferences, resolvePreferences, resolveViewState } from '../lib/preferences';
 import { useUndo, describeItem } from './useUndo';
@@ -2620,6 +2621,10 @@ function useUserDataHook() {
       studyId?: string | null;
       /** The part of the study it was jotted under (scratch margin). Needs studyId. */
       section?: StudySection;
+      /** 'experience' for something Nae lived through rather than read. */
+      kind?: ThoughtKind;
+      /** The excerpt whose comment it was promoted from. */
+      fromExcerptId?: string;
     }): string => {
       const now = new Date().toISOString();
       const thought: Thought = {
@@ -2630,6 +2635,7 @@ function useUserDataHook() {
         questionIds: [...new Set(input.questionIds ?? [])],
         studyId: input.studyId ?? null,
         ...(input.studyId && input.section ? { section: input.section } : {}),
+        ...kindFields(input.kind ?? null, input.fromExcerptId ?? null),
         createdAt: now,
         updatedAt: now,
       };
@@ -2668,9 +2674,12 @@ function useUserDataHook() {
     [persistProject]
   );
 
-  /** Keeps a tray thought: out of the tray, onto a part of a study. Its origin stays Coru. */
+  /**
+   * Keeps a tray thought: out of the tray, onto a part of a study. Its origin
+   * stays Coru. An experience can be kept without a place, keeping its study.
+   */
   const keepThought = useCallback(
-    (thoughtId: string, studyId: string, section: StudySection) => {
+    (thoughtId: string, studyId?: string, section?: StudySection) => {
       const now = new Date().toISOString();
       persistProject((p) =>
         withThoughts(
@@ -2679,7 +2688,9 @@ function useUserDataHook() {
             if (t.id !== thoughtId) return t;
             // eslint-disable-next-line @typescript-eslint/no-unused-vars
             const { pending: _kept, ...rest } = t;
-            return { ...rest, studyId, section, updatedAt: now };
+            return studyId && section
+              ? { ...rest, studyId, section, updatedAt: now }
+              : { ...rest, updatedAt: now };
           })
         )
       );
@@ -2694,19 +2705,23 @@ function useUserDataHook() {
       const removed = index >= 0 ? list[index] : null;
       persistProject((p) => withThoughts(p, (p.thoughts ?? []).filter((t) => t.id !== thoughtId)));
       if (!removed) return;
+      // An experience can be a connection's end; a plain thought never is, so this is a no-op for those.
+      const droppedConnections = dropConnectionsTo(new Set([thoughtId]));
       pushUndo({
         description: describeItem('thought', removed.text),
-        onUndo: () =>
+        onUndo: () => {
           persistProject((p) => {
             const now = p.thoughts ?? [];
             if (now.some((t) => t.id === removed.id)) return p;
             const restored = [...now];
             restored.splice(Math.min(index, restored.length), 0, removed);
             return withThoughts(p, restored);
-          }),
+          });
+          restoreConnections(droppedConnections);
+        },
       });
     },
-    [persistProject, snapshotProject, pushUndo]
+    [persistProject, snapshotProject, pushUndo, dropConnectionsTo, restoreConnections]
   );
 
   // Stats

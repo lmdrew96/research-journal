@@ -6876,3 +6876,22 @@ textarea.text-input:focus {
     transition: none;
   }
 }
+
+/* Highlight context: the text around a quote, read from the source (Marginalia). Quieter than the quote. */
+.excerpt-context {
+  color: var(--text-muted);
+  font-size: 0.92em;
+}
+
+.excerpt-highlight {
+  background: none;
+  color: inherit;
+}
+
+/* An experience: something Nae lived rather than read. Her words, so the hand font. */
+.experience-tag {
+  font-family: var(--font-hand);
+  font-size: 16px;
+  line-height: 1;
+  color: var(--rel-evidenced);
+}

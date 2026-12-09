@@ -1229,13 +1229,23 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
           .optional()
           .describe('Page in the source document where the quote appears, when known'),
         provenance: PROVENANCE.optional().describe(EXCERPT_ORIGIN),
+        contextBefore: z
+          .string()
+          .max(2000)
+          .optional()
+          .describe('The sentence or so just before the quote in the source, verbatim, when you have it'),
+        contextAfter: z
+          .string()
+          .max(2000)
+          .optional()
+          .describe('The sentence or so just after the quote in the source, verbatim, when you have it'),
       }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
       },
     },
-    async ({ articleId, quote, comment, page, provenance }) => {
+    async ({ articleId, quote, comment, page, provenance, contextBefore, contextAfter }) => {
       const data = await readData(ctx.userId);
       const project = getActiveProject(data);
       const article = project.library.find((a) => a.id === articleId);
@@ -1263,6 +1273,8 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
         source: 'mcp' as const,
         ...(page !== undefined ? { page } : {}),
         ...(provenance !== undefined ? { provenance } : {}),
+        ...(contextBefore?.trim() ? { contextBefore: contextBefore.trim() } : {}),
+        ...(contextAfter?.trim() ? { contextAfter: contextAfter.trim() } : {}),
       };
 
       article.excerpts.push(excerpt);

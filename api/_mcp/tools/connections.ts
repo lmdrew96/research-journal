@@ -43,7 +43,8 @@ export function registerConnectionTools(server: McpServer, ctx: McpContext): voi
       title: 'Add Connection',
       description:
         'Records a typed "because" connection between two items in the active project: ' +
-        'articles, excerpts, questions, hypotheses, themes or studies. ONLY call this when Nae ' +
+        'articles, excerpts, questions, hypotheses, themes, studies, study design items or her ' +
+        "experiences (thoughts with kind 'experience', ids from journal_get_thoughts). ONLY call this when Nae " +
         'explicitly asks for a connection, and put her reasoning in `because` in her words — ' +
         'never add one on your own initiative because two items look related. Connections are ' +
         'directional: from <relation> to. Relations: connects_to, tension_with, contradicts ' +
