@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.88.1 — 2026-12-08
+
+- Behind the scenes: the self-test for highlight syncing runs again and checks the text around each highlight
+
 ## v0.88.0 — 2026-12-08
 
 - Added: the Workbench. Pick a thread and see what's lined up behind it, each highlight in context with a drawn line and your own "because". Draw new lines to threads, highlights and your experiences, jot an experience on the spot, and start a thread from a highlight that isn't on one yet

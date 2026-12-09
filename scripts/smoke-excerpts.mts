@@ -1,7 +1,7 @@
 // End-to-end smoke test for /api/excerpts — the endpoint the Chrome extension
 // and ThreadBrain both write through.
 //
-// Mounts the real Vercel handler on a local http server, mints a throwaway API
+// Mounts the real handler on a local http server, mints a throwaway API
 // key, and drives it against a synthetic user_id seeded from a real blob. All
 // rows are removed on the way out; no real account is touched.
 //
@@ -30,19 +30,28 @@ function check(label: string, ok: boolean, detail = '') {
   if (!ok) failures++;
 }
 
+// Bridge node's http primitives to the handler's fetch(Request) shape. A
+// handler error becomes a 500 rather than an uncaught throw, so the cleanup in
+// the finally below always runs.
 const server = http.createServer(async (req, res) => {
-  const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
-  const raw = Buffer.concat(chunks).toString('utf8');
-  (req as Any).body = raw ? JSON.parse(raw) : undefined;
-  (req as Any).query = Object.fromEntries(new URL(req.url ?? '/', 'http://x').searchParams);
-  (res as Any).status = (code: number) => { res.statusCode = code; return res; };
-  (res as Any).json = (body: unknown) => {
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify(body));
-    return res;
-  };
-  await (handler as Any)(req, res);
+  try {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const body = chunks.length ? Buffer.concat(chunks) : undefined;
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string') headers.set(k, v);
+    }
+    const response = await handler.fetch(
+      new Request(`http://localhost${req.url}`, { method: req.method, headers, body }),
+    );
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (err) {
+    console.error('handler threw:', err);
+    res.writeHead(500, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: String(err) }));
+  }
 });
 
 async function call(
@@ -233,6 +242,25 @@ async function main() {
     WHERE p.user_id = ${TEST_USER} AND e.client_id = ${withPage.body.excerptId}
   `)[0];
   check('the page reached the relational tables', (await pageRow())?.page === 12);
+
+  // ── the text around a highlight (Marginalia sends it) ──
+  const quoteC = `smoke-ctx-${crypto.randomUUID()}`;
+  const withContext = await call('POST', {
+    quote: quoteC, articleId: existing.id,
+    contextBefore: '  The sentence before.  ', contextAfter: 'The sentence after.',
+  });
+  const ctxRow = (await sql`
+    SELECT e.context_before, e.context_after FROM excerpts e
+    JOIN library_articles a ON e.article_id = a.id
+    JOIN projects p ON a.project_id = p.id
+    WHERE p.user_id = ${TEST_USER} AND e.client_id = ${withContext.body.excerptId ?? ''}
+  `)[0];
+  check('POST with context stores it, trimmed',
+    withContext.status === 200 && ctxRow?.context_before === 'The sentence before.' &&
+      ctxRow?.context_after === 'The sentence after.',
+    `status ${withContext.status}`);
+  const badContext = await call('POST', { quote: 'x', articleId: existing.id, contextBefore: 42 });
+  check('POST with non-string context is refused', badContext.status === 400, `status ${badContext.status}`);
 
   // ── client names the writer ──
   const sourceOf = async (excerptId: string) => (await sql`
