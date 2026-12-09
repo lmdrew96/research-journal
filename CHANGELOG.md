@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.89.1 — 2026-12-09
+
+The Workbench is off the menu, so ThreadNotes opens straight to your study and stays about the Thesis Workshop.
+
 ## v0.89.0 — 2026-12-08
 
 On the Workbench, Claude now points out highlights and experiences that might connect to the open thread. You still draw the line and write why.
