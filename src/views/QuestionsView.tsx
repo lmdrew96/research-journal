@@ -133,7 +133,7 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
           return (
             <div
               key={qId}
-              className={`question-card ${isExpanded ? 'expanded' : ''}`}
+              className={`question-card paper index-card ${isExpanded ? 'expanded' : ''}`}
               style={{
                 '--theme-color-alpha-light': q.themeColor + '30',
               } as React.CSSProperties}

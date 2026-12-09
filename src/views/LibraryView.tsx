@@ -426,7 +426,7 @@ function LibraryCard({
     : null;
 
   return (
-    <div className="library-card" onClick={onOpen}>
+    <div className="library-card paper clipping" onClick={onOpen}>
       <div className="library-card-header">
         <button type="button" className="library-card-title" onClick={onOpen}>
           {article.title}

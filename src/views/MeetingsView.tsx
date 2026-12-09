@@ -81,7 +81,7 @@ export default function MeetingsView({ onNavigate }: { onNavigate: (view: View) 
       {next ? (
         <MeetingCard study={study} meeting={next} today={today} isNext onNavigate={onNavigate} />
       ) : (
-        <section className="meeting-card">
+        <section className="meeting-card paper index-card">
           <h2 className="meeting-title">Next meeting</h2>
           <p className="meeting-gentle">
             Nothing planned yet. Tap Bring it on anything in What's soft and it lands here.
@@ -137,7 +137,7 @@ function MeetingCard({
       : 'Meeting, date not set';
 
   return (
-    <section className={`meeting-card${isNext ? ' meeting-card-next' : ''}`} aria-label={title}>
+    <section className={`meeting-card paper index-card${isNext ? ' meeting-card-next' : ''}`} aria-label={title}>
       <div className="meeting-head">
         <h2 className="meeting-title">
           {isNext && meeting.date ? `Next meeting · ${title}` : title}

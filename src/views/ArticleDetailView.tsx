@@ -585,7 +585,7 @@ function ExcerptSection({
         <div
           key={ex.id}
           id={`excerpt-${ex.id}`}
-          className={ex.id === targetId ? 'excerpt-card excerpt-card-target' : 'excerpt-card'}
+          className={ex.id === targetId ? 'excerpt-card paper clipping excerpt-card-target' : 'excerpt-card paper clipping'}
         >
           <div className="excerpt-quote">{ex.quote}</div>
           {editingId === ex.id ? (

@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.86.0 — 2026-12-08
+
+- Improved: threads are ruled index cards, sources and highlights are taped clippings, meetings are cards with the next one pinned up, and your study's scratch jots are sticky notes
+
 ## v0.85.0 — 2026-12-08
 
 - Improved: a new look. Night mode is a chalkboard and day mode a whiteboard, menus are in Cadman, the ThreadNotes name is chalk-lettered, and quotes from papers are set in an easy-to-read serif

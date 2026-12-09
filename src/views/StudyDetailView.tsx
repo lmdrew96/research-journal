@@ -456,7 +456,7 @@ function ScratchMargin({ study, section, about }: { study: Study; section: Study
       {jots.length > 0 && (
         <ul className="scratch-list">
           {jots.map((t) => (
-            <li key={t.id} className="scratch-jot">
+            <li key={t.id} className="scratch-jot paper sticky">
               <div className="scratch-jot-text">
                 <MarkdownPreview content={t.text} />
               </div>
@@ -744,7 +744,7 @@ function FromCoruTray({ study }: { study: Study }) {
             const section = choice[t.id] ?? '';
             const selectId = `tray-section-${t.id}`;
             return (
-              <li key={t.id} className="tray-item">
+              <li key={t.id} className="tray-item paper slip">
                 <MarkdownPreview content={t.text} />
                 {t.provenance && t.provenance !== 'coru' && (
                   <span className="rail-sub">Origin: {provenanceLabel(t.provenance)}</span>
