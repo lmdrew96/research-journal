@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.89.0 — 2026-12-08
+
+On the Workbench, Claude now points out highlights and experiences that might connect to the open thread. You still draw the line and write why.
+
 ## v0.88.3 — 2026-12-08
 
 Thoughts, notes, studies and search results are on paper now too, like the rest of the board.

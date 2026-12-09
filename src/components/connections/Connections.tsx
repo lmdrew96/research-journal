@@ -189,8 +189,10 @@ export function ConnectForm({
   label = 'Connect…',
   onlyTypes,
   presetTarget,
+  presetChoice,
   startOpen = false,
   onClose,
+  onSaved,
 }: {
   itemType: ConnectionNodeType;
   itemId: string;
@@ -199,13 +201,18 @@ export function ConnectForm({
   onlyTypes?: ConnectionNodeType[];
   /** Pick the other end up front, e.g. the thread open on the Workbench. */
   presetTarget?: { type: ConnectionNodeType; id: string };
+  /** Pick the relation up front, as a choice value read from this item's side (e.g. 'evidenced_by:back'). */
+  presetChoice?: string;
   startOpen?: boolean;
   /** Called when the form closes, saved or cancelled. */
   onClose?: () => void;
+  /** Called once a connection is saved, before the form closes. */
+  onSaved?: () => void;
 }) {
   const { activeProject, addConnection } = useUserData();
   const [open, setOpen] = useState(startOpen);
-  const [choice, setChoice] = useState(RELATION_CHOICES[0].value);
+  const firstChoice = RELATION_CHOICES.some((c) => c.value === presetChoice) ? presetChoice! : RELATION_CHOICES[0].value;
+  const [choice, setChoice] = useState(firstChoice);
   const [typeFilter, setTypeFilter] = useState<ConnectionNodeType | ''>('');
   const [search, setSearch] = useState('');
   const presetValue = presetTarget ? `${presetTarget.type}:${presetTarget.id}` : '';
@@ -228,7 +235,7 @@ export function ConnectForm({
 
   const reset = () => {
     setOpen(false);
-    setChoice(RELATION_CHOICES[0].value);
+    setChoice(firstChoice);
     setTypeFilter('');
     setSearch('');
     setTarget(presetValue);
@@ -255,6 +262,7 @@ export function ConnectForm({
       setError('That connection already exists.');
       return;
     }
+    onSaved?.();
     reset();
   };
 

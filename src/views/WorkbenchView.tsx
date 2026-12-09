@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
-import type { Connection, ConnectionNodeType, Excerpt, FlatQuestion, LibraryArticle, Thought, View } from '../types';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import type { Connection, ConnectionNodeType, ConnectionRelation, Excerpt, FlatQuestion, LibraryArticle, Thought, View } from '../types';
 import { useUserData } from '../hooks/useUserData';
 import { RELATION_LABELS, resolveConnectionEnd } from '../../api/_connections';
 import { ConnectForm } from '../components/connections/Connections';
@@ -7,6 +7,7 @@ import DrawnLine, { DrawnLineDefs, type Point } from '../components/board/DrawnL
 import QuoteInContext from '../components/board/QuoteInContext';
 import MarkdownPreview from '../components/common/MarkdownPreview';
 import Icon from '../components/common/Icon';
+import { cachedSuggestions, checkSuggestions, markSuggestion, type Suggestion } from '../services/suggestions';
 
 /**
  * The Workbench: pick a thread and see the evidence lined up behind it, each
@@ -210,6 +211,15 @@ export default function WorkbenchView({ onNavigate }: { onNavigate: (view: View)
               </div>
             </section>
           )}
+          <MightConnect
+            key={thread.id}
+            projectId={activeProject.id}
+            thread={thread}
+            toItem={toItem}
+            linedIds={lined.map((l) => l.item.id)}
+            onNavigate={onNavigate}
+            onOpenThread={select}
+          />
         </>
       ) : (
         <section className="workbench-section">
@@ -441,6 +451,135 @@ function ItemMaterial({
       )}
       <div className="workbench-actions">{children}</div>
     </div>
+  );
+}
+
+// ── What Claude thinks might connect ────────────────────────────────────────
+
+/** The demo has no server behind it, so it never asks. */
+const IN_DEMO = typeof window !== 'undefined' && window.location.pathname.startsWith('/demo');
+
+/** Rounds of checking per open; each round is at most two Claude calls. */
+const CHECK_ROUNDS = 3;
+
+/** How a suggested choice reads from the item's side, e.g. "is evidence for". */
+const readsAs = (choice: string): { relation: ConnectionRelation; label: string } | null => {
+  const [relation, side] = choice.split(':') as [ConnectionRelation, string];
+  const labels = RELATION_LABELS[relation];
+  return labels ? { relation, label: side === 'back' ? labels.backward : labels.forward } : null;
+};
+
+/**
+ * Highlights and experiences from anywhere in the project that Claude thinks
+ * might connect to the open thread. Shows what was already suggested at once,
+ * then quietly checks anything new or edited. Accepting is drawing the line
+ * yourself: the form opens with the relation filled in and the because empty.
+ */
+function MightConnect({
+  projectId,
+  thread,
+  toItem,
+  linedIds,
+  onNavigate,
+  onOpenThread,
+}: {
+  projectId: string;
+  thread: FlatQuestion;
+  toItem: (type: ConnectionNodeType, id: string) => Item | null;
+  linedIds: string[];
+  onNavigate: (view: View) => void;
+  onOpenThread: (id: string) => void;
+}): JSX.Element | null {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [checking, setChecking] = useState(!IN_DEMO);
+  const [error, setError] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    if (IN_DEMO) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const cached = await cachedSuggestions(projectId, thread.id);
+        if (cancelled) return;
+        setSuggestions(cached.suggestions);
+        for (let round = 0; round < CHECK_ROUNDS; round++) {
+          const result = await checkSuggestions(projectId, thread.id);
+          if (cancelled) return;
+          setSuggestions(result.suggestions);
+          if (!result.more) break;
+        }
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not check for suggestions.');
+      } finally {
+        if (!cancelled) setChecking(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, thread.id]);
+
+  const lined = new Set(linedIds);
+  const shown = suggestions.flatMap((s) => {
+    if (lined.has(s.itemId) || dismissed.has(s.itemId)) return [];
+    const item = toItem(s.itemType, s.itemId);
+    const reads = readsAs(s.choice);
+    return item && reads ? [{ suggestion: s, item, reads }] : [];
+  });
+
+  const dismiss = (s: Suggestion) => {
+    setDismissed((prev) => new Set(prev).add(s.itemId));
+    markSuggestion(projectId, thread.id, s.itemType, s.itemId, 'dismissed').catch((err: unknown) => {
+      setDismissed((prev) => {
+        const next = new Set(prev);
+        next.delete(s.itemId);
+        return next;
+      });
+      setError(err instanceof Error ? err.message : 'Could not dismiss that suggestion.');
+    });
+  };
+
+  const accepted = (s: Suggestion) => {
+    markSuggestion(projectId, thread.id, s.itemType, s.itemId, 'accepted').catch((err: unknown) => {
+      // The line is drawn either way; this only stops it being suggested again if erased.
+      console.error('[workbench] could not mark a suggestion accepted', err);
+    });
+  };
+
+  if (IN_DEMO || (shown.length === 0 && !checking && !error)) return null;
+
+  return (
+    <section className="workbench-section workbench-suggestions">
+      <h2 className="workbench-section-title">Claude thinks these might connect</h2>
+      {checking && <p className="workbench-gentle">Looking through your library…</p>}
+      {error && <p className="workbench-gentle">{error}</p>}
+      {shown.length > 0 && (
+        <div className="workbench-loose">
+          {shown.map(({ suggestion, item, reads }) => (
+            <div key={itemKey(item)} className="workbench-loose-item workbench-suggestion">
+              <div className={`workbench-relation workbench-relation--${reads.relation}`}>
+                {reads.label} this thread?
+              </div>
+              <ItemMaterial item={item} onNavigate={onNavigate} onOpenThread={onOpenThread}>
+                <ConnectForm
+                  itemType={endType(item)}
+                  itemId={item.id}
+                  label="Draw this line…"
+                  onlyTypes={LINE_ENDS}
+                  presetTarget={{ type: 'question', id: thread.id }}
+                  presetChoice={suggestion.choice}
+                  onSaved={() => accepted(suggestion)}
+                />
+                <button type="button" className="btn btn-sm" onClick={() => dismiss(suggestion)}>
+                  Not this
+                </button>
+              </ItemMaterial>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 

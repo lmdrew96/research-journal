@@ -3,6 +3,7 @@ import data from '../api/data.js';
 import excerpts from '../api/excerpts.js';
 import keys from '../api/keys.js';
 import pdf from '../api/pdf.js';
+import suggestions from '../api/suggestions.js';
 import anthropic from '../api/anthropic/[...path].js';
 import mcp from '../api/mcp/[token].js';
 import { json, type Handler } from '../api/_http.js';
@@ -20,6 +21,7 @@ const routes: Record<string, Handler> = {
   '/api/excerpts': excerpts,
   '/api/keys': keys,
   '/api/pdf': pdf,
+  '/api/suggestions': suggestions,
 };
 
 // The commit this bundle was built from, the same constant the client bundle
