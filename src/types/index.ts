@@ -550,6 +550,14 @@ export interface LibraryArticle {
    * absent means not a key source, which keeps older data byte-comparable.
    */
   keySource?: true;
+  /**
+   * What the source argued, in a sentence or two, so it can be remembered at a
+   * glance (the Shelf in Kenning). Optional; absent when unset, so older data
+   * stays byte-comparable.
+   */
+  gist?: string;
+  /** Who the gist came from. See Provenance. Present only alongside a gist. */
+  gistProvenance?: Provenance;
   savedAt: string;
   updatedAt: string;
 }
@@ -586,7 +594,19 @@ export interface Excerpt {
    */
   contextBefore?: string;
   contextAfter?: string;
+  /**
+   * A one-tap reaction stamped on the highlight (Marginalia), separate from its
+   * color. Words for it can come later, as the comment. Absent means a plain
+   * mark, which is a full citizen, not an unfinished one.
+   */
+  reaction?: Reaction;
 }
+
+/**
+ * The reaction stamps (Reading Memory spec). Ids are stable; labels and icons
+ * live with each reader. The runtime list is REACTIONS in api/_recomposer.ts.
+ */
+export type Reaction = 'surprised' | 'doubt' | 'connects' | 'me' | 'thesis' | 'yes';
 
 /**
  * Reading progress only. 'key-source' used to be a fourth value, which made

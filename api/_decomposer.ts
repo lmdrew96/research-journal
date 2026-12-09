@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { buildRecomposeQueries, assembleAppUserData, canonicalizeBlob, isPage } from './_recomposer.js';
+import { buildRecomposeQueries, assembleAppUserData, canonicalizeBlob, isPage, isReaction } from './_recomposer.js';
 import { buildIdMapQueries, assembleIdMaps, type IdMaps } from './_id-maps.js';
 import { isWellFormedConnection } from './_connections.js';
 import { isWellFormedDesignItem, isDesignItemStatus, normalizeDesignFields, isSessionMinutes } from './_design-items.js';
@@ -182,7 +182,8 @@ export function upsertArticle(sql: SqlClient, uuid: string, projectUuid: string,
   return sql`
     INSERT INTO library_articles (id, client_id, project_id, title, authors, year, journal, doi, url,
                                   abstract, notes, status, is_key_source, ai_summary, ai_summary_source,
-                                  is_open_access, pdf_key, openalex_id, unpaywall_url, unpaywall_checked_at, source, position, saved_at, updated_at)
+                                  is_open_access, pdf_key, openalex_id, unpaywall_url, unpaywall_checked_at, source,
+                                  gist, gist_provenance, position, saved_at, updated_at)
     VALUES (${uuid}, ${strOrNull(a.id)}, ${projectUuid}, ${a.title ?? 'Untitled'},
             ${JSON.stringify(arr<string>(a.authors))}::jsonb,
             ${typeof a.year === 'number' ? a.year : null},
@@ -192,7 +193,8 @@ export function upsertArticle(sql: SqlClient, uuid: string, projectUuid: string,
             ${a.aiSummary && SUMMARY_SOURCES.has(a.aiSummarySource) ? a.aiSummarySource : null},
             ${!!a.isOpenAccess}, ${strOrNull(a.pdfKey)}, ${strOrNull(a.openAlexId)},
             ${a.unpaywallUrl ?? null}, ${a.unpaywallCheckedAt ?? null},
-            ${articleSourceOrNull(a.source)}, ${pos},
+            ${articleSourceOrNull(a.source)}, ${strOrNull(a.gist)},
+            ${strOrNull(a.gist) ? provenanceOrNull(a.gistProvenance) : null}, ${pos},
             ${isoOrNow(a.savedAt)}, ${isoOrNow(a.updatedAt ?? a.savedAt)})
     ON CONFLICT (project_id, client_id) DO UPDATE SET
       title = EXCLUDED.title, authors = EXCLUDED.authors, year = EXCLUDED.year,
@@ -210,6 +212,8 @@ export function upsertArticle(sql: SqlClient, uuid: string, projectUuid: string,
       -- A source is written once and never cleared: a whole-document save from a
       -- tab that loaded before the field existed would otherwise wipe it.
       source = COALESCE(EXCLUDED.source, library_articles.source),
+      -- Overwritten, like the excerpt's comment: clearing a gist is a real edit.
+      gist = EXCLUDED.gist, gist_provenance = EXCLUDED.gist_provenance,
       position = EXCLUDED.position, saved_at = EXCLUDED.saved_at, updated_at = EXCLUDED.updated_at
   `;
 }
@@ -218,15 +222,18 @@ export function upsertExcerpt(sql: SqlClient, uuid: string, articleUuid: string,
   const source = EXCERPT_SOURCES.has(e.source) ? e.source : 'manual';
   return sql`
     INSERT INTO excerpts (id, client_id, article_id, quote, comment, source, page, provenance,
-                          context_before, context_after, position, created_at)
+                          context_before, context_after, reaction, position, created_at)
     VALUES (${uuid}, ${strOrNull(e.id)}, ${articleUuid}, ${e.quote ?? ''},
             ${e.comment ?? ''}, ${source}, ${pageOrNull(e.page)}, ${provenanceOrNull(e.provenance)},
             ${strOrNull(e.contextBefore)}, ${strOrNull(e.contextAfter)},
+            ${isReaction(e.reaction) ? e.reaction : null},
             ${pos}, ${isoOrNow(e.createdAt)})
     ON CONFLICT (article_id, client_id) DO UPDATE SET
       quote = EXCLUDED.quote, comment = EXCLUDED.comment, source = EXCLUDED.source,
       page = EXCLUDED.page, provenance = EXCLUDED.provenance,
       context_before = EXCLUDED.context_before, context_after = EXCLUDED.context_after,
+      -- Overwritten: tapping a stamp again clears it.
+      reaction = EXCLUDED.reaction,
       position = EXCLUDED.position, created_at = EXCLUDED.created_at
   `;
 }

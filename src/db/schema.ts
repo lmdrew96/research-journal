@@ -234,6 +234,10 @@ export const libraryArticles = pgTable(
     // Where the metadata came from. Nullable so the column can land before the
     // backfill runs; the decomposer never overwrites a stored value with NULL.
     source: text('source'),
+    // What the source argued, 1–2 sentences (Reading Memory). NULL = not written yet.
+    gist: text('gist'),
+    // Who the gist came from (Provenance); NULL whenever gist is.
+    gistProvenance: text('gist_provenance'),
     position: integer('position').notNull().default(0),
     savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -248,6 +252,7 @@ export const libraryArticles = pgTable(
     ),
     check('article_source_values', sql`${t.source} IN ('crossref','openalex','manual')`),
     check('article_ai_summary_source_values', sql`${t.aiSummarySource} IN ('abstract','full-text')`),
+    check('article_gist_provenance_values', sql`${t.gistProvenance} IN ('nae','coru','convergent','external')`),
   ],
 );
 
@@ -273,6 +278,8 @@ export const excerpts = pgTable(
     // A sentence or two either side of the quote in the source, when known.
     contextBefore: text('context_before'),
     contextAfter: text('context_after'),
+    // A one-tap reaction stamp (Reaction). NULL = a plain mark.
+    reaction: text('reaction'),
     position: integer('position').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -281,6 +288,7 @@ export const excerpts = pgTable(
     uniqueIndex('uniq_excerpts_article_client').on(t.articleId, t.clientId),
     check('excerpt_source_values', sql`${t.source} IN ('manual','extension','api','marginalia','mcp','threadbrain')`),
     check('excerpt_provenance_values', sql`${t.provenance} IN ('nae','coru','convergent','external')`),
+    check('excerpt_reaction_values', sql`${t.reaction} IN ('surprised','doubt','connects','me','thesis','yes')`),
   ],
 );
 

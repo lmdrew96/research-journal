@@ -360,6 +360,92 @@ async function main() {
   const badAction = await call('POST', connectBody, rawToken, '?action=explode');
   check('an unknown action is refused', badAction.status === 400, `status ${badAction.status}`);
 
+  // ── Reading Memory: reaction stamps, gists, the reading view, quick-add ──
+  const excerptRow = async (excerptId: string) => (await sql`
+    SELECT e.reaction, e.comment, e.provenance FROM excerpts e
+    JOIN library_articles a ON e.article_id = a.id
+    JOIN projects p ON a.project_id = p.id
+    WHERE p.user_id = ${TEST_USER} AND e.client_id = ${excerptId}
+  `)[0];
+  const stamped = await call('POST', { quote: `smoke-stamp-${crypto.randomUUID()}`, articleId: existing.id, client: 'marginalia', reaction: 'surprised' });
+  check('POST with a reaction stores it', stamped.status === 200 &&
+    (await excerptRow(stamped.body.excerptId))?.reaction === 'surprised', `status ${stamped.status}`);
+  const badStamp = await call('POST', { quote: 'x', articleId: existing.id, reaction: 'meh' });
+  check('POST with an unknown reaction is refused', badStamp.status === 400, `status ${badStamp.status}`);
+
+  const stampQ = `?excerptId=${stamped.body.excerptId}`;
+  const restamped = await call('PATCH', { reaction: 'thesis' }, rawToken, stampQ);
+  check('PATCH changes the reaction', restamped.status === 200 && restamped.body.excerpt?.reaction === 'thesis' &&
+    (await excerptRow(stamped.body.excerptId))?.reaction === 'thesis');
+  const wordsLater = await call('PATCH', { comment: 'For my thesis, this sets the baseline.', provenance: 'nae' }, rawToken, stampQ);
+  const wordsRow = await excerptRow(stamped.body.excerptId);
+  check('PATCH comment with provenance (words later) stores both, keeps the stamp', wordsLater.status === 200 &&
+    wordsRow?.comment === 'For my thesis, this sets the baseline.' && wordsRow?.provenance === 'nae' && wordsRow?.reaction === 'thesis');
+  const badProv = await call('PATCH', { provenance: 'somebody' }, rawToken, stampQ);
+  check('PATCH with an unknown provenance is refused', badProv.status === 400, `status ${badProv.status}`);
+
+  const articleRow = async (id: string) => (await sql`
+    SELECT a.gist, a.gist_provenance, a.status, a.source, a.year FROM library_articles a JOIN projects p ON a.project_id = p.id
+    WHERE p.user_id = ${TEST_USER} AND a.client_id = ${id}
+  `)[0];
+  const gisted = await call('PATCH', { gist: '  Argues that spacing beats massing for L2 vocab.  ' }, rawToken, articleQ);
+  const gistRow = await articleRow(existing.id);
+  check('PATCH gist stores it trimmed, as Nae\'s by default', gisted.status === 200 &&
+    gistRow?.gist === 'Argues that spacing beats massing for L2 vocab.' && gistRow?.gist_provenance === 'nae' &&
+    gistRow?.status === 'reading', `status ${gisted.status} ${gisted.body.error ?? ''}`);
+  const coruGist = await call('PATCH', { gist: 'Coru drafted this.', gistProvenance: 'coru' }, rawToken, articleQ);
+  check('PATCH gist with gistProvenance stores who it came from',
+    coruGist.status === 200 && (await articleRow(existing.id))?.gist_provenance === 'coru');
+  const loneProv = await call('PATCH', { gistProvenance: 'nae' }, rawToken, articleQ);
+  check('PATCH gistProvenance without a gist is refused', loneProv.status === 400, `status ${loneProv.status}`);
+  const longGist = await call('PATCH', { gist: 'x'.repeat(1001) }, rawToken, articleQ);
+  check('PATCH an over-long gist is refused', longGist.status === 400, `status ${longGist.status}`);
+
+  // ── GET ?view=reading ──
+  const reading2 = await call('GET', undefined, rawToken, '?view=reading');
+  const blobForView = (await sql`SELECT data FROM app_data WHERE user_id = ${TEST_USER}`)[0].data as Any;
+  const totalArticles = blobForView.projects.filter((p: Any) => !p.deletedAt)
+    .reduce((n: number, p: Any) => n + (p.library?.length ?? 0), 0);
+  const readArticle = reading2.body.articles?.find((a: Any) => a.id === existing.id);
+  const readStamp = readArticle?.excerpts.find((e: Any) => e.id === stamped.body.excerptId);
+  check('GET ?view=reading returns every project\'s articles', reading2.status === 200 &&
+    reading2.body.articles.length === totalArticles && reading2.body.projects.length === projects.length,
+    `${reading2.body.articles?.length} of ${totalArticles}`);
+  check('reading view carries project, gist, its provenance and lastHighlightAt',
+    readArticle?.projectId === list.body.project.id && readArticle?.gist === 'Coru drafted this.' &&
+      readArticle?.gistProvenance === 'coru' && typeof readArticle?.lastHighlightAt === 'string');
+  check('reading view excerpts carry reaction, comment provenance and context',
+    readStamp?.reaction === 'thesis' && readStamp?.commentProvenance === 'nae' &&
+      'contextBefore' in readStamp && readStamp?.source === 'marginalia');
+
+  const unstamp = await call('PATCH', { reaction: null }, rawToken, stampQ);
+  check('PATCH reaction: null clears the stamp', unstamp.status === 200 &&
+    (await excerptRow(stamped.body.excerptId))?.reaction === null);
+  const ungist = await call('PATCH', { gist: null }, rawToken, articleQ);
+  const ungistRow = await articleRow(existing.id);
+  check('PATCH gist: null clears the gist and its provenance', ungist.status === 200 &&
+    ungistRow?.gist === null && ungistRow?.gist_provenance === null);
+
+  // ── POST ?action=add-article (quick-add) ──
+  const addQ = '?action=add-article';
+  const notALink = await call('POST', { input: 'some words' }, rawToken, addQ);
+  check('quick-add refuses input that is neither DOI nor link', notALink.status === 400, `status ${notALink.status}`);
+  const bareLink = await call('POST', { input: 'https://example.com/a-blog-post' }, rawToken, addQ);
+  check('quick-add of a link with no DOI and no title asks for a title', bareLink.status === 422, `status ${bareLink.status}`);
+  const withDoi = blobNow.projects.flatMap((p: Any) => p.library ?? []).find((a: Any) => a.doi);
+  if (withDoi) {
+    const dup = await call('POST', { input: `https://doi.org/${withDoi.doi}` }, rawToken, addQ);
+    check('quick-add of a DOI already in the library returns it instead of adding it again',
+      dup.status === 200 && dup.body.created === false && dup.body.articleId === withDoi.id,
+      `status ${dup.status} ${dup.body.error ?? ''}`);
+  }
+  const added = await call('POST', { input: 'doi:10.1038/nature14539.' }, rawToken, addQ);
+  const addedRow = added.body.articleId ? await articleRow(added.body.articleId) : undefined;
+  check('quick-add of a new DOI looks it up and creates the article as read', added.status === 200 &&
+    added.body.created === true && added.body.matched === true && /deep learning/i.test(added.body.title) &&
+    addedRow?.year === 2015 && addedRow?.status === 'done' && addedRow?.source === 'openalex',
+    `status ${added.status} ${added.body.error ?? ''} ${added.body.title ?? ''}`);
+
   // ── DELETE an excerpt ──
   const deleted = await call('DELETE', undefined, rawToken, excerptQ);
   check('DELETE excerpt succeeds', deleted.status === 200 && deleted.body.deleted === true, `status ${deleted.status}`);

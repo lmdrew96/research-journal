@@ -2,13 +2,24 @@ import { neon } from '@neondatabase/serverless';
 import crypto from 'crypto';
 import { buildDecomposeQueries } from './_decomposer.js';
 import { readBlob, writeBlob } from './_blob-store.js';
-import { isPage } from './_recomposer.js';
+import { isPage, isReaction, REACTIONS } from './_recomposer.js';
+import {
+  fillEmptyFields,
+  findMetadataMatch,
+  openAlexIdField,
+  UNVERIFIED_METADATA_TAG,
+  type ArticleMetadata,
+  type MetadataMatch,
+} from './_enrich.js';
+import { lookupCrossrefByDoi, lookupOpenAccess, lookupOpenAlexByDoi, type ScholarPaper } from './_scholar.js';
 import { presignPdfGet } from './_r2.js';
 import { json, readJson, type Handler } from './_http.js';
 import type {
   AppUserData as RealAppUserData,
   Connection,
   Project as RealProject,
+  Provenance,
+  Reaction,
 } from '../src/types/index.js';
 import {
   CONNECTION_NODE_TYPES,
@@ -128,6 +139,10 @@ interface LibraryArticle {
   pdfKey?: string;
   keySource?: true;
   source?: 'crossref' | 'openalex' | 'manual';
+  openAlexId?: string;
+  unpaywallCheckedAt?: string | null;
+  gist?: string;
+  gistProvenance?: Provenance;
   savedAt: string;
   updatedAt: string;
 }
@@ -143,11 +158,28 @@ interface Excerpt {
   quote: string;
   comment: string;
   createdAt: string;
-  source?: 'api' | 'extension' | 'manual' | ExcerptClient;
+  source?: 'api' | 'extension' | 'manual' | 'mcp' | ExcerptClient;
   page?: number;
   contextBefore?: string;
   contextAfter?: string;
+  provenance?: Provenance;
+  reaction?: Reaction;
 }
+
+const PROVENANCES: readonly Provenance[] = ['nae', 'coru', 'convergent', 'external'];
+const isProvenance = (v: unknown): v is Provenance =>
+  typeof v === 'string' && (PROVENANCES as readonly string[]).includes(v);
+
+/**
+ * Who an excerpt's comment came from, as the app shows it: the stored value,
+ * else Nae's, except an excerpt Coru added through the MCP, which stays
+ * unrecorded. Mirrors excerptOrigin in src/data/provenance.ts.
+ */
+const excerptOrigin = (e: Excerpt): Provenance | null =>
+  e.provenance ?? (e.source === 'mcp' ? null : 'nae');
+
+/** A gist is a sentence or two; this only stops a whole paper riding along. */
+const GIST_MAX = 1000;
 
 /** The text around a highlight, capped so a whole page can't ride along. */
 const CONTEXT_MAX = 2000;
@@ -300,11 +332,21 @@ function queryParam(req: Request, name: string): string | null {
 
 type Body = Record<string, unknown>;
 
-/** PATCH ?excerptId= — edit an excerpt's quote, comment or page. */
+/**
+ * PATCH ?excerptId= — edit an excerpt's quote, comment, page, reaction stamp,
+ * or who the comment came from. Kenning's "words later" sends comment with
+ * provenance 'nae'; Marginalia changes or clears (null) a stamp.
+ */
 async function patchExcerpt(body: Body, userId: string, excerptId: string): Promise<Response> {
-  const { quote, comment, page } = body;
-  if (quote === undefined && comment === undefined && page === undefined) {
-    return json(400, { error: 'Nothing to update: send quote, comment and/or page' });
+  const { quote, comment, page, reaction, provenance } = body;
+  if ([quote, comment, page, reaction, provenance].every((v) => v === undefined)) {
+    return json(400, { error: 'Nothing to update: send quote, comment, page, reaction and/or provenance' });
+  }
+  if (reaction !== undefined && reaction !== null && !isReaction(reaction)) {
+    return json(400, { error: `reaction must be one of ${REACTIONS.join(', ')}, or null to clear it` });
+  }
+  if (provenance !== undefined && provenance !== null && !isProvenance(provenance)) {
+    return json(400, { error: `provenance must be one of ${PROVENANCES.join(', ')}, or null to clear it` });
   }
   if (quote !== undefined && (typeof quote !== 'string' || !quote.trim())) {
     return json(400, { error: 'quote must be a non-empty string' });
@@ -324,6 +366,10 @@ async function patchExcerpt(body: Body, userId: string, excerptId: string): Prom
       if (typeof comment === 'string') excerpt.comment = comment;
       if (page === null) delete excerpt.page;
       else if (isPage(page)) excerpt.page = page;
+      if (reaction === null) delete excerpt.reaction;
+      else if (isReaction(reaction)) excerpt.reaction = reaction;
+      if (provenance === null) delete excerpt.provenance;
+      else if (isProvenance(provenance)) excerpt.provenance = provenance;
       article.updatedAt = now;
       return { articleId: article.id, excerpt: { ...excerpt } };
     }
@@ -333,22 +379,56 @@ async function patchExcerpt(body: Body, userId: string, excerptId: string): Prom
   return json(200, result);
 }
 
-/** PATCH ?articleId= — set an article's reading status. */
+/**
+ * PATCH ?articleId= — set an article's reading status and/or its gist. A gist
+ * without gistProvenance is taken as Nae's (Kenning is her typing); an empty
+ * string or null clears it, and its provenance with it.
+ */
 async function patchArticle(body: Body, userId: string, articleId: string): Promise<Response> {
-  const { status } = body;
-  if (typeof status !== 'string' || !ARTICLE_STATUSES.has(status)) {
+  const { status, gist, gistProvenance } = body;
+  if (status === undefined && gist === undefined) {
+    return json(400, { error: 'Nothing to update: send status and/or gist' });
+  }
+  if (status !== undefined && (typeof status !== 'string' || !ARTICLE_STATUSES.has(status))) {
     return json(400, { error: "status must be one of 'to-read', 'reading', 'done'" });
+  }
+  if (gist !== undefined && gist !== null && typeof gist !== 'string') {
+    return json(400, { error: 'gist must be a string, or null to clear it' });
+  }
+  const newGist = typeof gist === 'string' ? gist.trim() : gist;
+  if (typeof newGist === 'string' && newGist.length > GIST_MAX) {
+    return json(400, { error: `gist is limited to ${GIST_MAX} characters: a sentence or two` });
+  }
+  if (gistProvenance !== undefined) {
+    if (!newGist) return json(400, { error: 'gistProvenance is only accepted alongside a non-empty gist' });
+    if (!isProvenance(gistProvenance)) {
+      return json(400, { error: `gistProvenance must be one of ${PROVENANCES.join(', ')}` });
+    }
   }
 
   const result = await guardedWrite(getDb(), userId, (appData, now) => {
     const article = allArticles(appData).find((a) => a.id === articleId);
     if (!article) throw new HttpError(404, 'No article with that id');
-    // A legacy 'key-source' status means To Read plus the key-source flag, so
-    // replacing it must keep the flag rather than silently dropping it.
-    if (article.status === 'key-source') article.keySource = true;
-    article.status = status;
+    if (typeof status === 'string') {
+      // A legacy 'key-source' status means To Read plus the key-source flag, so
+      // replacing it must keep the flag rather than silently dropping it.
+      if (article.status === 'key-source') article.keySource = true;
+      article.status = status;
+    }
+    if (newGist) {
+      article.gist = newGist;
+      article.gistProvenance = isProvenance(gistProvenance) ? gistProvenance : 'nae';
+    } else if (newGist !== undefined) {
+      delete article.gist;
+      delete article.gistProvenance;
+    }
     article.updatedAt = now;
-    return { articleId: article.id, status: article.status };
+    return {
+      articleId: article.id,
+      status: article.status,
+      gist: article.gist ?? null,
+      gistProvenance: article.gistProvenance ?? null,
+    };
   });
   if (!result) return json(409, { error: CONFLICT_ERROR });
   return json(200, result);
@@ -436,6 +516,197 @@ async function connectExcerpt(body: Body, userId: string): Promise<Response> {
   return json(200, result);
 }
 
+/**
+ * GET ?view=reading — every source in every live project with its highlights,
+ * for Kenning's Shelf, source pages and search. Kenning stores none of this; it
+ * reads it here. Articles with nothing on them are included too: which ones
+ * count as "engaged with" is Kenning's call. lastHighlightAt is the newest
+ * excerpt's createdAt, for "recently read" sorting (null with no highlights).
+ */
+function readingView(appData: AppUserData) {
+  const articles = liveProjects(appData).flatMap((p) =>
+    (p.library ?? []).map((a) => {
+      const excerpts = a.excerpts ?? [];
+      const lastHighlightAt = excerpts.reduce<string | null>(
+        (latest, e) => (!latest || e.createdAt > latest ? e.createdAt : latest),
+        null,
+      );
+      return {
+        id: a.id,
+        projectId: p.id,
+        projectName: p.name ?? 'Untitled',
+        title: a.title,
+        authors: a.authors ?? [],
+        year: a.year,
+        journal: a.journal,
+        doi: a.doi,
+        url: a.url,
+        status: a.status === 'key-source' ? 'to-read' : a.status,
+        keySource: a.keySource === true || a.status === 'key-source',
+        gist: a.gist ?? null,
+        gistProvenance: a.gist ? (a.gistProvenance ?? null) : null,
+        savedAt: a.savedAt,
+        updatedAt: a.updatedAt,
+        lastHighlightAt,
+        excerpts: excerpts.map((e) => ({
+          id: e.id,
+          quote: e.quote,
+          comment: e.comment,
+          // Who the comment came from, as the app shows it (null = not recorded).
+          commentProvenance: excerptOrigin(e),
+          page: e.page ?? null,
+          contextBefore: e.contextBefore ?? null,
+          contextAfter: e.contextAfter ?? null,
+          reaction: e.reaction ?? null,
+          source: e.source ?? 'manual',
+          createdAt: e.createdAt,
+        })),
+      };
+    }),
+  );
+  return {
+    projects: liveProjects(appData).map((p) => ({ id: p.id, name: p.name ?? 'Untitled' })),
+    articles,
+  };
+}
+
+/** A DOI inside whatever was pasted: a bare DOI, a doi.org link, or a publisher URL carrying one. */
+function doiIn(input: string): string | null {
+  let text = input;
+  try {
+    text = decodeURIComponent(input);
+  } catch {
+    // Not percent-encoded after all; match against it as given.
+  }
+  const found = /\b10\.\d{4,9}\/[^\s"<>?#]+/.exec(text);
+  return found ? found[0].replace(/[.,;:)\]]+$/, '') : null;
+}
+
+const isHttpUrl = (v: string): boolean => /^https?:\/\/\S+$/i.test(v);
+
+/**
+ * POST ?action=add-article — Kenning's quick-add: paste a DOI or a link, get an
+ * article. Looked up the way journal_add_article does it (OpenAlex, then
+ * Crossref; fields filled only from a confident match), and saved into
+ * ?projectId= or the active project. A paper already in any project (same DOI,
+ * or matching title) is returned rather than added twice. Default status is
+ * 'done': the point of quick-add is "I read this". The gist is set afterwards
+ * with PATCH ?articleId=.
+ */
+async function addArticle(body: Body, userId: string, projectId: string | null): Promise<Response> {
+  const { input, title: givenTitle, status } = body;
+  if (typeof input !== 'string' || !input.trim()) {
+    return json(400, { error: 'input is required: a DOI or a link' });
+  }
+  if (givenTitle !== undefined && (typeof givenTitle !== 'string' || !givenTitle.trim())) {
+    return json(400, { error: 'title must be a non-empty string' });
+  }
+  if (status !== undefined && (typeof status !== 'string' || !ARTICLE_STATUSES.has(status))) {
+    return json(400, { error: "status must be one of 'to-read', 'reading', 'done'" });
+  }
+  const pasted = input.trim();
+  const doi = doiIn(pasted);
+  const title = typeof givenTitle === 'string' ? givenTitle.trim() : null;
+  if (!doi && !isHttpUrl(pasted)) {
+    return json(400, { error: 'input must be a DOI or a link' });
+  }
+  if (!doi && !title) {
+    return json(422, { error: 'There is no DOI in that link, so there is nothing to look up. Send a title with it.' });
+  }
+
+  // Look up BEFORE reading the blob, like journal_add_article: the lookup can
+  // take seconds, and network time must not sit inside the guarded write.
+  let match: MetadataMatch | null = null;
+  const notes: string[] = [];
+  if (title) {
+    const found = await findMetadataMatch({ title, authors: [], doi });
+    match = found.match;
+    notes.push(...found.notes);
+  } else if (doi) {
+    const byDoi: Array<[MetadataMatch['provider'], (d: string) => Promise<ScholarPaper | null>]> = [
+      ['openalex', lookupOpenAlexByDoi],
+      ['crossref', lookupCrossrefByDoi],
+    ];
+    for (const [provider, lookup] of byDoi) {
+      try {
+        const paper = await lookup(doi);
+        if (paper?.title) {
+          match = { paper, provider, via: 'doi' };
+          break;
+        }
+      } catch (err) {
+        notes.push(`${provider} DOI lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+  if (!match && !title) {
+    return json(422, {
+      error: 'Could not find that DOI in OpenAlex or Crossref. Send a title with it and it will be saved as given.',
+      lookupNotes: notes,
+    });
+  }
+
+  const given: ArticleMetadata = {
+    authors: [],
+    year: null,
+    journal: null,
+    doi,
+    url: isHttpUrl(pasted) ? pasted : null,
+    abstract: null,
+    isOpenAccess: false,
+  };
+  const { metadata } = match ? fillEmptyFields(given, match, false) : { metadata: given };
+  const finalTitle = title ?? match!.paper.title;
+
+  let openAccess: { isOpenAccess: boolean; url: string | null } | null = null;
+  let openAccessChecked = false;
+  if (match?.provider === 'openalex' && match.paper.externalIds?.DOI) {
+    openAccess = { isOpenAccess: match.paper.isOpenAccess, url: match.paper.isOpenAccess ? match.paper.oaUrl : null };
+    openAccessChecked = true;
+  } else if (metadata.doi) {
+    try {
+      openAccess = await lookupOpenAccess(metadata.doi);
+      openAccessChecked = true;
+    } catch (err) {
+      notes.push(`open access lookup failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  const result = await guardedWrite(getDb(), userId, (appData, now) => {
+    const sameDoi = (a: LibraryArticle) =>
+      !!metadata.doi && !!a.doi && a.doi.toLowerCase() === metadata.doi.toLowerCase();
+    for (const p of liveProjects(appData)) {
+      const existing = (p.library ?? []).find((a) => sameDoi(a) || titlesMatch(a.title, finalTitle));
+      if (existing) return { articleId: existing.id, projectId: p.id, created: false, title: existing.title };
+    }
+
+    const project = resolveProject(appData, projectId);
+    const library = getLibrary(appData, project?.id ?? null);
+    const article: LibraryArticle = {
+      id: crypto.randomUUID(),
+      title: finalTitle,
+      ...metadata,
+      ...(openAccess ? { isOpenAccess: openAccess.isOpenAccess } : {}),
+      unpaywallUrl: openAccess?.url ?? null,
+      unpaywallCheckedAt: openAccessChecked ? now : null,
+      notes: '',
+      excerpts: [],
+      linkedQuestions: [],
+      status: typeof status === 'string' ? status : 'done',
+      tags: match ? [] : [UNVERIFIED_METADATA_TAG],
+      aiSummary: null,
+      source: match ? match.provider : 'manual',
+      ...openAlexIdField(match),
+      savedAt: now,
+      updatedAt: now,
+    };
+    library.push(article);
+    return { articleId: article.id, projectId: project?.id ?? null, created: true, title: article.title };
+  });
+  if (!result) return json(409, { error: CONFLICT_ERROR });
+  return json(200, { ...result, matched: !!match, lookupNotes: notes });
+}
+
 const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204 });
@@ -478,6 +749,8 @@ const handle = async (req: Request): Promise<Response> => {
       // any project without fetching (and signing) a whole library. A missing
       // article is a 404, never an empty list: an empty list says "every
       // excerpt was deleted", and the caller acts on that.
+      if (queryParam(req, 'view') === 'reading') return json(200, readingView(appData));
+
       const articleId = queryParam(req, 'articleId');
       if (articleId) {
         const candidates: Array<{ projectId: string | null; article: LibraryArticle }> =
@@ -557,8 +830,9 @@ const handle = async (req: Request): Promise<Response> => {
 
   const action = queryParam(req, 'action');
   if (action) {
-    if (action !== 'connect') return json(400, { error: 'Unknown action' });
+    if (action !== 'connect' && action !== 'add-article') return json(400, { error: 'Unknown action' });
     try {
+      if (action === 'add-article') return await addArticle(body, userId, queryParam(req, 'projectId'));
       return await connectExcerpt(body, userId);
     } catch (err) {
       if (err instanceof HttpError) return json(err.status, { error: err.message });
@@ -572,7 +846,7 @@ const handle = async (req: Request): Promise<Response> => {
   const items: Array<{
     quote: unknown; comment: unknown; articleTitle: unknown;
     articleDoi: unknown; articleUrl: unknown; articleId: unknown; page: unknown; client: unknown;
-    contextBefore?: unknown; contextAfter?: unknown;
+    contextBefore?: unknown; contextAfter?: unknown; reaction?: unknown;
   }> = isBatch ? rawBody : [body];
 
   if (isBatch && items.length > 50) {
@@ -591,6 +865,9 @@ const handle = async (req: Request): Promise<Response> => {
       if (item[key] !== undefined && item[key] !== null && typeof item[key] !== 'string') {
         return json(400, { error: `Item ${i}: ${key} must be a string` });
       }
+    }
+    if (item.reaction !== undefined && item.reaction !== null && !isReaction(item.reaction)) {
+      return json(400, { error: `Item ${i}: reaction must be one of ${REACTIONS.join(', ')}` });
     }
     if (item.client !== undefined && !isExcerptClient(item.client)) {
       return json(400, { error: `Item ${i}: client must be one of ${EXCERPT_CLIENTS.join(', ')}` });
@@ -691,6 +968,7 @@ const handle = async (req: Request): Promise<Response> => {
         const after = contextValue(item.contextAfter);
         if (before) excerpt.contextBefore = before;
         if (after) excerpt.contextAfter = after;
+        if (isReaction(item.reaction)) excerpt.reaction = item.reaction;
         article.excerpts.push(excerpt);
         article.updatedAt = now;
 

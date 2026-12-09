@@ -349,6 +349,14 @@ Views are controlled via the `View` union type in `types/index.ts` and routed in
 - No sign-up route, on purpose (it would let anyone spend the Anthropic key). `npx tsx --env-file=.env scripts/create-account.mts --email=… --id=…` creates an account or resets its password, asking for the password at a hidden prompt.
 - `src/hooks/useSession.tsx` holds who is signed in; `App.tsx` gates views on it. Every app route calls `getSessionUserId`. The MCP, extension and ThreadBrain still use API keys, not sessions.
 
+### Kenning (Reading Memory)
+- Spec `docs/reading-memory-spec.md`. ThreadNotes keeps the source data; Kenning is the front door ("remember what I read") and reads/writes it server-to-server through `/api/excerpts` with its own personal API key (Bearer), like Marginalia.
+- Data: `LibraryArticle.gist` + `gistProvenance` (migration 0024, `library_articles.gist`/`gist_provenance`), `Excerpt.reaction`, one of six stamp ids (`REACTIONS` in `api/_recomposer.ts`; labels live in each reader). All absent when unset; both overwrite on save, since clearing is a real edit.
+- `GET ?view=reading`: every live project's articles (not just the active one: Nae's call) with gist, `lastHighlightAt` and full excerpts (context, reaction, `commentProvenance`).
+- `PATCH ?articleId=` takes `gist` (+ `gistProvenance`, default `nae`; null clears). `PATCH ?excerptId=` takes `reaction` (null clears) and `provenance` (Kenning's "words later" sends comment + `nae`). `POST` excerpts accept `reaction`.
+- `POST ?action=add-article` is quick-add: `{ input: DOI or link, title?, status? }`, looked up like `journal_add_article`, default status `done`, an existing paper (same DOI or title, any project) returned instead of duplicated.
+- `GET ?articleId=` keeps its `{id, quote, comment, page}` excerpt shape on purpose (Marginalia's contract).
+
 ### Chrome Extension
 - Manifest V3, lives in `extension/` directory.
 - Right-click context menu captures selected text from any webpage.

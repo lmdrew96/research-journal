@@ -17,6 +17,7 @@ import type {
   HypothesisStatus,
   DecisionStatus,
   Provenance,
+  Reaction,
   Meeting,
   ArticleSource,
   Connection,
@@ -77,6 +78,26 @@ function provenanceField(v: unknown): { provenance?: Provenance } {
 function meetingsField(v: unknown): { meetings?: Meeting[] } {
   const meetings = normalizeMeetings(v);
   return meetings.length > 0 ? { meetings } : {};
+}
+
+/** The reaction stamp ids (see Reaction in src/types). Shared with the decomposer and /api/excerpts. */
+export const REACTIONS: readonly Reaction[] = ['surprised', 'doubt', 'connects', 'me', 'thesis', 'yes'];
+export const isReaction = (v: unknown): v is Reaction =>
+  typeof v === 'string' && (REACTIONS as readonly string[]).includes(v);
+
+/** An excerpt's stamp, omitted when unset or unknown. Shared by both paths, like provenanceField. */
+function reactionField(v: unknown): { reaction?: Reaction } {
+  return isReaction(v) ? { reaction: v } : {};
+}
+
+/**
+ * An article's gist and who it came from: the gist only when it is a non-empty
+ * string, its provenance only alongside it. Shared by both paths so the
+ * decomposer's diff stays exact.
+ */
+function gistFields(gist: unknown, provenance: unknown): { gist?: string; gistProvenance?: Provenance } {
+  if (typeof gist !== 'string' || gist === '') return {};
+  return { gist, ...(PROVENANCES.has(provenance) ? { gistProvenance: provenance as Provenance } : {}) };
 }
 
 const ARTICLE_SOURCES = new Set<unknown>(['crossref', 'openalex', 'manual']);
@@ -165,11 +186,12 @@ export function buildRecomposeQueries(sql: SqlClient, userId: string): DeferredQ
         WHERE p.user_id = ${userId} ORDER BY j.position`,
     sql`SELECT a.id, a.client_id, a.project_id, a.title, a.authors, a.year, a.journal, a.doi, a.url,
                a.abstract, a.notes, a.status, a.is_key_source, a.ai_summary, a.ai_summary_source, a.is_open_access, a.pdf_key, a.openalex_id,
-               a.unpaywall_url, a.unpaywall_checked_at, a.source, a.saved_at, a.updated_at
+               a.unpaywall_url, a.unpaywall_checked_at, a.source, a.gist, a.gist_provenance,
+               a.saved_at, a.updated_at
         FROM library_articles a JOIN projects p ON a.project_id = p.id
         WHERE p.user_id = ${userId} ORDER BY a.position`,
     sql`SELECT e.client_id, e.article_id, e.quote, e.comment, e.source, e.page, e.provenance,
-               e.context_before, e.context_after, e.created_at
+               e.context_before, e.context_after, e.reaction, e.created_at
         FROM excerpts e
         JOIN library_articles a ON e.article_id = a.id
         JOIN projects p ON a.project_id = p.id
@@ -468,6 +490,7 @@ export function assembleAppUserData(results: Row[][]): AppUserData | null {
       unpaywallUrl: r.unpaywall_url,
       unpaywallCheckedAt: r.unpaywall_checked_at ? iso(r.unpaywall_checked_at) : null,
       ...articleSourceField(r.source),
+      ...gistFields(r.gist, r.gist_provenance),
       savedAt: iso(r.saved_at),
       updatedAt: iso(r.updated_at),
     };
@@ -488,6 +511,7 @@ export function assembleAppUserData(results: Row[][]): AppUserData | null {
       ...(typeof r.page === 'number' ? { page: r.page } : {}),
       ...provenanceField(r.provenance),
       ...contextFields(r.context_before, r.context_after),
+      ...reactionField(r.reaction),
     });
   }
 
@@ -859,6 +883,7 @@ export function canonicalizeBlob(blob: any): AppUserData | null {
           ...(isPage(ex.page) ? { page: ex.page } : {}),
           ...provenanceField(ex.provenance),
           ...contextFields(ex.contextBefore, ex.contextAfter),
+          ...reactionField(ex.reaction),
         })),
         linkedQuestions: dedup(arr<string>(a.linkedQuestions).filter((q) => knownQuestions.has(q))),
         // Legacy 'key-source' is not in ARTICLE_STATUSES, so it lands on
@@ -874,6 +899,7 @@ export function canonicalizeBlob(blob: any): AppUserData | null {
         unpaywallUrl: a.unpaywallUrl ?? null,
         unpaywallCheckedAt: a.unpaywallCheckedAt ?? null,
         ...articleSourceField(a.source),
+        ...gistFields(a.gist, a.gistProvenance),
         savedAt: a.savedAt,
         updatedAt: a.updatedAt ?? a.savedAt,
       });
