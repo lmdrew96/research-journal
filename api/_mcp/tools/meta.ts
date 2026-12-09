@@ -45,7 +45,10 @@ export function registerMetaTools(server: McpServer, ctx: McpContext): void {
       title: 'Get Research Questions',
       description:
         'Returns all research questions across all themes, with their status, ' +
-        'starred state, notes, user sources, and search phrases. In the app questions are called ' +
+        'starred state, notes, user sources, and search phrases. `linkedSources` are the Library ' +
+        'articles linked to the question: what the app counts as a thread\'s "sources". ' +
+        '`sources` is different: the question\'s own list of references to look into. ' +
+        'In the app questions are called ' +
         'Threads — ideas that run across sources and fill up with thoughts — so when Nae says ' +
         '"thread" she means one of these. Each carries `provenance` — ' +
 
@@ -89,6 +92,9 @@ export function registerMetaTools(server: McpServer, ctx: McpContext): void {
             themeId: theme.id,
             theme: theme.theme,
             sources: q.sources,
+            linkedSources: (project.library ?? [])
+              .filter((a) => a.linkedQuestions.includes(q.id))
+              .map((a) => ({ id: a.id, title: a.title })),
             relatedQuestions: (q.relatedQuestions ?? []).flatMap((rid) => {
               const hit = byId.get(rid);
               // A link into a soft-deleted theme resolves to nothing; drop it

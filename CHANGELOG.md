@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.84.1 — 2026-12-08
+
+- Fixed: threads with nothing on them yet were hidden from the Threads page without an easy way to see them, so a whole label could seem to vanish. A "Show the empty ones too" button now lists every thread
+
 ## v0.84.0 — 2026-12-06
 
 - Added: ideas Coru saves from your chats now wait in a "From Coru" tray beside your study. Keep one to put it under a part of your study, or toss it. Nothing Coru writes shows up anywhere else until you keep it

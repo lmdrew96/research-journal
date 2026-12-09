@@ -44,8 +44,13 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
       qData.status !== 'not_started'
     );
   };
-  const allThreads = getAllQuestions().filter((q) => hasContent(q.id));
-  const hiddenCount = getAllQuestions().length - allThreads.length;
+  // Empty threads stay one tap away: hiding them silently read as data loss
+  // (a whole label vanished when none of its threads had anything yet).
+  const [showEmpty, setShowEmpty] = useState(false);
+  const everyThread = getAllQuestions();
+  const filledCount = everyThread.filter((q) => hasContent(q.id)).length;
+  const hiddenCount = everyThread.length - filledCount;
+  const allThreads = showEmpty ? everyThread : everyThread.filter((q) => hasContent(q.id));
   const usedLabels = themes.filter((t) => allThreads.some((q) => q.themeId === t.id));
   const threads = labelFilter ? allThreads.filter((q) => q.themeId === labelFilter) : allThreads;
 
@@ -55,17 +60,28 @@ export default function QuestionsView({ onNavigate, initialThemeId }: QuestionsV
         <div className="view-header-label">Research Lab</div>
         <h1 className="view-header-title">Threads</h1>
         <p className="view-header-subtitle">
-          {allThreads.length} thread{allThreads.length !== 1 ? 's' : ''}: ideas that run across your sources and fill up as you keep thoughts.
-          {hiddenCount > 0 &&
-            ` ${hiddenCount} empty one${hiddenCount === 1 ? ' isn’t' : 's aren’t'} listed until something is in ${hiddenCount === 1 ? 'it' : 'them'}.`}
+          {filledCount} thread{filledCount !== 1 ? 's' : ''} with something on them: ideas that run across your sources and fill up as you keep thoughts.
         </p>
-        <button
-          className="btn btn-sm"
-          style={{ marginTop: 8 }}
-          onClick={() => onNavigate({ name: 'manage-themes' })}
-        >
-          <Icon name="settings" size={13} /> Edit threads &amp; labels
-        </button>
+        <div className="thread-header-actions">
+          <button
+            className="btn btn-sm"
+            onClick={() => onNavigate({ name: 'manage-themes' })}
+          >
+            <Icon name="settings" size={13} /> Edit threads &amp; labels
+          </button>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-pressed={showEmpty}
+              onClick={() => setShowEmpty((v) => !v)}
+            >
+              {showEmpty
+                ? 'Hide the empty ones'
+                : `Show the empty one${hiddenCount === 1 ? '' : 's'} too`}
+            </button>
+          )}
+        </div>
       </div>
 
       {usedLabels.length > 1 && (

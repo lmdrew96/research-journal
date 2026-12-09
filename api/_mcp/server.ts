@@ -12,7 +12,7 @@ import { pinnedProject, type McpContext } from './store.js';
 
 export const SERVER_INFO = {
   name: 'threadnotes',
-  version: '2.0.0',
+  version: '2.1.0',
 } as const;
 
 /** Tools that are about projects themselves; they never take a pin. */

@@ -84,7 +84,7 @@ Because the decomposer diffs rather than rebuilds, a typical tool call now issue
 | Tool | Description | Read/Write |
 |------|-------------|------------|
 | `journal_get_themes` | List research themes and their question IDs | Read |
-| `journal_get_questions` | List research questions with status, notes, sources, and related questions | Read |
+| `journal_get_questions` | List research questions with status, notes, linked Library articles (`linkedSources`, what the app calls a thread's sources), the question's own reference list (`sources`), and related questions | Read |
 | `journal_get_library` | List articles with their `source` (crossref / openalex / manual) and `keySource` flag, optionally filtered by reading status, key source, source, or theme | Read |
 | `journal_get_article` | Full details of one article, including excerpts | Read |
 | `journal_get_article_text` | Text of an article's uploaded PDF, page by page (optional page range; long reads stop at a page boundary and say where to continue) | Read |

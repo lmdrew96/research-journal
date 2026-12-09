@@ -673,6 +673,13 @@ body {
 }
 
 /* Threads list — themes ride along as a label rather than a page */
+.thread-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .thread-label {
   display: inline-flex;
   align-items: center;
