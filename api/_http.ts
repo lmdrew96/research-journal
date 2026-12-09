@@ -1,9 +1,8 @@
 /**
  * Web-standard request/response helpers shared by every api/ handler.
  *
- * Handlers are `export default { fetch(request) }` objects: Vercel's Node
- * runtime calls that shape directly, and so does a Cloudflare Worker, so the
- * same file serves on both hosts while the move between them is in flight.
+ * Handlers are `export default { fetch(request) }` objects, routed by
+ * worker/index.ts.
  */
 
 export interface Handler {

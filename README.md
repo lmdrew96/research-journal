@@ -29,21 +29,14 @@ npm run dev
 
 Runs at `http://localhost:5173`.
 
-### Which dev command to use
+### Dev server
 
-There are two, and the difference matters:
+`npm run dev` runs the whole app: the Cloudflare Vite plugin serves `/api/*` and
+`/mcp/*` through `worker/index.ts` in workerd, the same runtime as production.
+It reads `DATABASE_URL` and the Upstash keys from `.env`.
 
-| Command | Serves | `/api/*` routes |
-|---|---|---|
-| `npm run dev` | Vite only — fast HMR, best for UI work | **No.** Vite serves `api/data.ts` as a static file, so requests get TypeScript source back with a 200 status. |
-| `npm run dev:api` | `vercel dev` — the full app | Yes. Needs the Vercel CLI and a linked project; reads `DATABASE_URL` and the Upstash keys from `.env`. |
-
-Anything server-backed — Postgres sync, the preferences/view-state round trip,
-`/api/keys`, `/api/excerpts`, the Anthropic proxy, the MCP endpoint — only works
-under `npm run dev:api`.
-
-Under plain `npm run dev` the app runs on localStorage alone and shows a
-"Not connected to the server" banner. That banner exists because the silent
+If the API isn't answering, the app shows a "Not connected to the server"
+banner instead of an empty account. That banner exists because the silent
 version of this was genuinely alarming: with no backend and no local cache, you
 sign in and get the seeded default project, which looks exactly like your
 research has been deleted. If you see it, nothing is wrong with your data — the
@@ -56,9 +49,9 @@ API just isn't running.
 | Config | Covers |
 |---|---|
 | `tsconfig.app.json` | `src/` — the React app |
-| `tsconfig.api.json` | `api/` — the Vercel serverless functions, including the MCP server |
+| `tsconfig.api.json` | `api/` — the API handlers, including the MCP server |
 
-Run it on its own with `npm run typecheck`. It adds roughly 5 seconds to a build that Vite alone finishes in about 1 — worth it, since `api/` is otherwise only compiled by Vercel's bundler, which strips types without checking them.
+Run it on its own with `npm run typecheck`. It adds roughly 5 seconds to a build that Vite alone finishes in about 1 — worth it, since `api/` is otherwise only compiled by the Workers bundler, which strips types without checking them.
 
 ### Environment Variables
 
@@ -69,13 +62,7 @@ Production (Cloudflare Worker secrets):
 | `UPSTASH_REDIS_REST_URL` | ThreadNotes' own Upstash Redis (sessions and sign-in rate limits) |
 | `UPSTASH_REDIS_REST_TOKEN` | Token for that database |
 | `DATABASE_URL` | Neon Postgres connection string |
-| `ANTHROPIC_API_KEY` | Default Anthropic API key (users can override via Settings) |
-
-Local dev only:
-
-| Variable | Description |
-|---|---|
-| `VITE_ANTHROPIC_API_KEY` | For testing AI features without deploying |
+| `ANTHROPIC_API_KEY` | The server's Anthropic API key, used for every AI feature |
 
 See `.env.example` for the full list.
 

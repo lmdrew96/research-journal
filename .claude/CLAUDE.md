@@ -77,7 +77,7 @@ See `docs/vision-and-development-guide.md` for the full roadmap and future ideas
 | AI Features | Anthropic API (Claude Haiku) via serverless proxy |
 | Icons | Inline SVG via `src/components/common/Icon.tsx` |
 | Package Manager | npm |
-| Deployment | Vercel |
+| Deployment | Cloudflare Workers (`wrangler.jsonc`, `worker/index.ts`) |
 
 **Do not introduce new dependencies without flagging it to Nae first.** This app is intentionally lean.
 
@@ -139,7 +139,7 @@ src/
     ├── LandingView.tsx            — public landing page at /
     └── LoginView.tsx              — email + password sign-in
 
-api/                               — Vercel serverless functions
+api/                               — API handlers, routed by worker/index.ts
 ├── _auth.ts                       — passwords, sessions, rate limits (getSessionUserId)
 ├── auth.ts                        — sign in / sign out / who am I
 ├── data.ts                        — main Postgres sync endpoint (GET/PUT)
@@ -311,14 +311,8 @@ and `/mcp/*` through `worker/index.ts` in workerd, the same runtime as
 production on Workers. It reads `.env`, whose `DATABASE_URL` is **prod**, so
 signed-in local use writes real data.
 
-`npm run dev:api` (`vercel dev`) still works and runs the same handlers on
-Vercel's runtime. Vercel sets `VERCEL=1`, which turns the Workers plugin off
-(`vite.config.ts`), so Vercel keeps building its plain `dist/` until the
-Workers cutover is finished.
-
 Every `api/*.ts` handler is a web-standard `export default { fetch(request) }`
-object (helpers in `api/_http.ts`). Vercel's Node runtime and the Worker router
-both call that shape, so a new route is one handler file plus one line in
+object (helpers in `api/_http.ts`), so a new route is one handler file plus one line in
 `worker/index.ts`.
 
 If the API isn't being served at all, the app detects it at runtime rather than sniffing the hostname, and shows a

@@ -1,11 +1,10 @@
 {
   "name": "threadnotes",
   "private": true,
-  "version": "0.88.1",
+  "version": "0.88.2",
   "type": "module",
   "scripts": {
     "dev": "./node_modules/.bin/vite",
-    "dev:api": "vercel dev",
     "build": "npm run typecheck && npm run lint && npm run check:css && npm run check:changelog && ./node_modules/.bin/vite build",
     "check:changelog": "node --experimental-strip-types scripts/check-changelog.mts",
     "check:css": "node --experimental-strip-types scripts/check-css-vars.mts",
@@ -17,7 +16,6 @@
     "@fontsource/source-serif-4": "^5.3.2",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@neondatabase/serverless": "^1.0.2",
-    "@vercel/edge": "^1.2.2",
     "aws4fetch": "^1.0.20",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.2",
@@ -37,7 +35,6 @@
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
-    "@vercel/node": "^5.6.7",
     "@vitejs/plugin-react": "^5.1.1",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9.39.1",

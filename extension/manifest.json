@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Research Journal Clipper",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Capture excerpts from any page and save them straight to your Research Journal \u2014 no app tab required.",
   "permissions": [
     "activeTab",
@@ -12,8 +12,7 @@
   "host_permissions": [
     "https://research.adhdesigns.dev/*",
     "http://localhost:5173/*",
-    "http://localhost:3000/*",
-    "https://*.vercel.app/*"
+    "http://localhost:3000/*"
   ],
   "background": {
     "service_worker": "background.js"

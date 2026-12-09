@@ -2,8 +2,8 @@ import { AwsClient } from 'aws4fetch';
 
 /**
  * Article PDFs live in Cloudflare R2, reached through short-lived presigned
- * URLs. The browser uploads straight to R2 (a Vercel function body caps out
- * around 4.5MB), and Claude reads a PDF from a signed GET URL.
+ * URLs. The browser uploads straight to R2 (a request body through the API
+ * would be capped), and Claude reads a PDF from a signed GET URL.
  *
  * Keys are `{userId}/{uuid}.pdf`: the uuid makes them unguessable, and every
  * route that signs a key checks the userId prefix first with ownsPdfKey.

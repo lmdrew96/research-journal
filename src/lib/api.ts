@@ -5,8 +5,8 @@ import type { Op } from '../types/ops';
  * Serverless API client.
  *
  * These calls used to be gated on `window.location.hostname !== 'localhost'`,
- * which was wrong in both directions. It silently skipped every sync under
- * `vercel dev` — where the API genuinely works — and on plain `vite` it hid the
+ * which was wrong in both directions. It silently skipped every sync in local
+ * dev, where the API genuinely works, and on a bare Vite server it hid the
  * real problem (Vite serves api/data.ts as a static asset, so the response is
  * TypeScript source with a 200 status). Either way the app fell back to seeded
  * defaults with no signal, which reads exactly like data loss.
