@@ -304,7 +304,7 @@ if (runWrites) {
       theme: 'smoke-mcp theme (renamed)',
       description: 'renamed by the smoke test',
       color: '#B84A62',
-      icon: 'compass',
+      icon: 'orbit',
     });
     console.log('journal_update_theme ->', renamed.isError ? `ERROR: ${renamed.content[0].text}` : 'ok');
     const afterRename = await call('journal_get_themes');
@@ -317,7 +317,7 @@ if (runWrites) {
     `;
     console.log('rename reached the relational tables:',
       relRenamed[0]?.name === 'smoke-mcp theme (renamed)' &&
-      relRenamed[0]?.color === '#B84A62' && relRenamed[0]?.icon === 'compass');
+      relRenamed[0]?.color === '#B84A62' && relRenamed[0]?.icon === 'orbit');
 
     // A no-op update must not claim it changed anything.
     const noop = await call('journal_update_theme', { themeId });
