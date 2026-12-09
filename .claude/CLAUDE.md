@@ -209,11 +209,11 @@ View =
 
 **Do not use Tailwind.** Do not add a CSS framework. Do not use inline styles unless there's no other option.
 
-**Match the existing visual language.** The app has a specific aesthetic — dark, academic, intentional. New components should feel native to it, not bolted on.
+**Match the existing visual language.** Since v0.85.0 the app is a board you think on: chalkboard at night, whiteboard by day (spec: `docs/threadnotes-workbench-spec.md`, "Theme + UI redo"). Relation lines are drawn with `src/components/board/DrawnLine.tsx` and the `--rel-*` tokens. New components should feel native to it, not bolted on.
 
 **Check existing class names** before writing new ones. Reuse where it makes sense.
 
-**Font stack:** System sans-serif (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, ...`). Monospace only for code blocks in markdown preview.
+**Fonts** (tokens in `index.css`, files in `public/fonts`): `--font-sans` Cadman for all UI and reading; `--font-quote` Source Serif 4 for quotes from papers; `--font-hand` Crayon Libre and `--font-card` Finger Paint only for Nae's short words, never below 16px. Monospace only for code blocks in markdown preview.
 
 ---
 

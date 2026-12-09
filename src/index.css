@@ -1,3 +1,56 @@
+/* ── Fonts ──────────────────────────────────────────────────────────────────
+   Self-hosted from public/fonts (licences in public/fonts/LICENSES.txt).
+   Source Serif 4 comes from @fontsource, imported in main.tsx. */
+@font-face {
+  font-family: 'Cadman';
+  src: url('/fonts/Cadman-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cadman';
+  src: url('/fonts/Cadman-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cadman';
+  src: url('/fonts/Cadman-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cadman';
+  src: url('/fonts/Cadman-BoldItalic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Crayon Libre';
+  src: url('/fonts/CrayonLibre-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Crayon Libre';
+  src: url('/fonts/CrayonLibre-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Finger Paint';
+  src: url('/fonts/FingerPaint-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ── Display density ──────────────────────────────────────────────────────────
    One spacing scale, switched by a `data-density` attribute on <html> the same
    way `data-theme` switches the palette. The comfortable values are the app's
@@ -30,16 +83,13 @@
 /*
  * Palette
  *
- * Two hand-picked 7-colour palettes, extended at the ends. The picked colours
- * are all mid-tone — the light set's widest pair was 2.35:1, nowhere near
- * readable — so the ground and the brightest text are derived from them by
- * holding hue and saturation and moving lightness only.
+ * A board you think on: a chalkboard by night (deep green-black slate, chalk
+ * dust) and a whiteboard by day (cool white-grey, never cream or parchment).
+ * Accents are chalk colours at night and marker colours by day, and the five
+ * --rel-* tokens are the Workbench's relation lines in the same two media.
  *
- * Grounds are violet (257deg, from #998EB4) and deliberately NOT pushed to the
- * lightness extremes. Chroma cannot survive at 5% or 97% lightness: an earlier
- * pass put --bg-root at #F8F9F9, whose RGB channels span a single step, and it
- * read as plain grey however much saturation it was asked for. Keep the ground
- * off the ends and keep its channel spread above ~12.
+ * Chalk needs extra pigment on green: pale blue in particular washes out, so
+ * the night accents sit high in lightness and saturation.
  *
  * THE CONTRACT, if you change any value here:
  *   1. Every text token clears 4.5:1 against --bg-root, --bg-card AND
@@ -55,9 +105,9 @@
  *      be near-fully saturated at the same ratio. Don't trade colour for
  *      accessibility; the two are not in tension here.
  *
- * Two hue pairs sit close because the source palettes only carry four or five
- * families: primary/danger, and warning/not-started. They are separated by
- * saturation instead, and every use pairs the colour with a text label.
+ * Several tokens deliberately share one colour (primary = link = info blue;
+ * warning = affect = has-findings orange). Every use pairs the colour with a
+ * text label, and on the Workbench the line style carries the meaning too.
  */
 :root {
   /* Tells the UA to render its own chrome dark: form controls, scrollbars, and
@@ -65,47 +115,47 @@
      Without this, a <button> whose color declaration fails resolves to black. */
   color-scheme: dark;
 
-  /* Backgrounds — deep violet-ink, derived from the picked #998EB4 */
-  --bg-root: #120D20;
-  --bg-elevated: #201734;
-  --bg-card: #181128;
-  --bg-hover: rgba(196, 175, 174, 0.07);
-  --bg-input: #201734;
+  /* Backgrounds — chalkboard slate */
+  --bg-root: #1C2925;
+  --bg-elevated: #2A3934;
+  --bg-card: #23312C;
+  --bg-hover: rgba(232, 230, 220, 0.06);
+  --bg-input: #2A3934;
 
-  /* Text hierarchy — dusty rose, desaturating as it de-emphasizes */
-  --text-heading: #CCB7B5;
-  --text-body: #C4AFAE;
-  --text-secondary: #B39F9E;
-  --text-muted: #A69695;
-  --text-dim: #9C8E8D;
-  --text-faint: #948786;
-  --text-ghost: #8D8181;
+  /* Text hierarchy — chalk white, dimming as it de-emphasizes */
+  --text-heading: #F1EFE6;
+  --text-body: #E4E2D8;
+  --text-secondary: #CFCEC4;
+  --text-muted: #C2C2B8;
+  --text-dim: #B6B7AD;
+  --text-faint: #ACAEA4;
+  --text-ghost: #A3A69C;
 
   /* Borders */
-  --border-hairline: #2F244A;
-  --border-subtle: #3C2E5E;
-  --border-medium: #4B3A76;
+  --border-hairline: #2F3E39;
+  --border-subtle: #3B4C46;
+  --border-medium: #4E615A;
 
   /* Theme colors — research category semantics */
-  --theme-nonlinear: #AE76DB;
-  --theme-cognitive: #34A46A;
-  --theme-affect: #D88142;
-  --theme-ai-tech: #3C99C6;
+  --theme-nonlinear: #CDA8F2;
+  --theme-cognitive: #9CD995;
+  --theme-affect: #F2B361;
+  --theme-ai-tech: #95C8F7;
 
   /* Functional */
-  --color-primary: #DE7D73;
-  --on-primary: #120D20;
-  --color-star: #E7933B;
-  --color-link: #DE7D73;
-  --color-success: #34A46A;
-  --color-warning: #D88142;
-  --color-danger: #E3606C;
+  --color-primary: #95C8F7;
+  --on-primary: #1C2925;
+  --color-star: #F0D45E;
+  --color-link: #95C8F7;
+  --color-success: #9CD995;
+  --color-warning: #F2B361;
+  --color-danger: #F2877C;
 
   /* Status colors */
-  --status-not-started: #98867C;
-  --status-exploring: #AE76DB;
-  --status-has-findings: #D88142;
-  --status-concluded: #34A46A;
+  --status-not-started: #B0B2A8;
+  --status-exploring: #CDA8F2;
+  --status-has-findings: #F2B361;
+  --status-concluded: #9CD995;
 
   /* Surfaces */
   --bg-sidebar: rgba(0, 0, 0, 0.20);
@@ -115,23 +165,28 @@
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.18);
 
   /* Theme tints — alpha over the accent above */
-  --tint-primary: rgba(222, 125, 115, 0.12);
-  --tint-primary-hover: rgba(222, 125, 115, 0.20);
-  --tint-primary-border: rgba(222, 125, 115, 0.30);
-  --tint-danger-border: rgba(227, 96, 108, 0.20);
-  --tint-danger-hover: rgba(227, 96, 108, 0.10);
-  --tint-success-border: rgba(52, 164, 106, 0.30);
-  --tint-success-bg: rgba(52, 164, 106, 0.10);
-  --tint-info-bg: rgba(60, 153, 198, 0.12);
-  --tint-info-border: rgba(60, 153, 198, 0.20);
-  --tint-info-hover: rgba(60, 153, 198, 0.22);
-  --tint-error-bg: rgba(227, 96, 108, 0.08);
-  --tint-error-border: rgba(227, 96, 108, 0.15);
-  --tint-warning-bg: rgba(216, 129, 66, 0.08);
-  --tint-warning-border: rgba(216, 129, 66, 0.30);
+  --tint-primary: rgba(149, 200, 247, 0.12);
+  --tint-primary-hover: rgba(149, 200, 247, 0.20);
+  --tint-primary-border: rgba(149, 200, 247, 0.30);
+  --tint-danger-border: rgba(242, 135, 124, 0.20);
+  --tint-danger-hover: rgba(242, 135, 124, 0.10);
+  --tint-success-border: rgba(156, 217, 149, 0.30);
+  --tint-success-bg: rgba(156, 217, 149, 0.10);
+  --tint-info-bg: rgba(149, 200, 247, 0.12);
+  --tint-info-border: rgba(149, 200, 247, 0.20);
+  --tint-info-hover: rgba(149, 200, 247, 0.22);
+  --tint-error-bg: rgba(242, 135, 124, 0.08);
+  --tint-error-border: rgba(242, 135, 124, 0.15);
+  --tint-warning-bg: rgba(242, 179, 97, 0.08);
+  --tint-warning-border: rgba(242, 179, 97, 0.30);
 
   /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Cadman for all UI chrome and reading; the handwriting faces only for
+     Nae's short words, never below 16px (chalk texture blurs smaller). */
+  --font-sans: 'Cadman', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-hand: 'Crayon Libre', 'Cadman', cursive;
+  --font-card: 'Finger Paint', 'Crayon Libre', cursive;
+  --font-quote: 'Source Serif 4', Georgia, 'Times New Roman', serif;
   --font-code: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, monospace;
 
   /* Layout */
@@ -145,6 +200,18 @@
   --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
   --duration-fast: 150ms;
   --duration-normal: 250ms;
+
+  /* Relation lines (Workbench): colour + line style, so the shape still
+     carries the meaning without colour. Chalk by night, marker by day. */
+  --rel-connects: #EDEBE3;
+  --rel-evidenced: #9CD995;
+  --rel-tension: #F0D45E;
+  --rel-contradicts: #F2877C;
+  --rel-instance: #95C8F7;
+
+  /* The board under every screen */
+  --board-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.93 0 0 0 0 0.92 0 0 0 0 0.88 0 0 0 1.6 -1.1'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23d)' opacity='0.09'/%3E%3C/svg%3E");
+  --line-opacity: 0.95;
 }
 
 /* ── Light Mode ── */
@@ -152,47 +219,47 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Backgrounds — pale lavender, derived from the picked #998EB4 */
-  --bg-root: #EEEAF8;
-  --bg-elevated: #E1D9F3;
-  --bg-card: #F7F5FB;
-  --bg-hover: rgba(31, 40, 47, 0.06);
-  --bg-input: #E1D9F3;
+  /* Backgrounds — whiteboard */
+  --bg-root: #EDF0F3;
+  --bg-elevated: #E2E7EC;
+  --bg-card: #F8F9FB;
+  --bg-hover: rgba(19, 23, 28, 0.05);
+  --bg-input: #FFFFFF;
 
-  /* Text hierarchy — cool slate, desaturating as it de-emphasizes */
-  --text-heading: #161C22;
-  --text-body: #1F282F;
-  --text-secondary: #3D4954;
-  --text-muted: #46505A;
-  --text-dim: #4D5760;
-  --text-faint: #555D66;
-  --text-ghost: #5A626A;
+  /* Text hierarchy — marker ink, dimming as it de-emphasizes */
+  --text-heading: #13171C;
+  --text-body: #1D232A;
+  --text-secondary: #343C45;
+  --text-muted: #3E464F;
+  --text-dim: #474F59;
+  --text-faint: #4F5761;
+  --text-ghost: #565E68;
 
   /* Borders */
-  --border-hairline: #D8D1E8;
-  --border-subtle: #C6BBDF;
-  --border-medium: #AC9ECF;
+  --border-hairline: #D9DFE5;
+  --border-subtle: #C5CDD6;
+  --border-medium: #A8B3BF;
 
   /* Theme colors — research category semantics */
-  --theme-nonlinear: #7532AB;
-  --theme-cognitive: #1E6641;
-  --theme-affect: #864B1F;
-  --theme-ai-tech: #215D7A;
+  --theme-nonlinear: #6B3FA8;
+  --theme-cognitive: #1C7339;
+  --theme-affect: #A84605;
+  --theme-ai-tech: #2356C4;
 
   /* Functional */
-  --color-primary: #99362C;
+  --color-primary: #2356C4;
   --on-primary: #FFFFFF;
-  --color-star: #854F17;
-  --color-link: #99362C;
-  --color-success: #1E6641;
-  --color-warning: #864B1F;
-  --color-danger: #A42632;
+  --color-star: #985400;
+  --color-link: #2356C4;
+  --color-success: #1C7339;
+  --color-warning: #A84605;
+  --color-danger: #BF2129;
 
   /* Status colors */
-  --status-not-started: #6B5A51;
-  --status-exploring: #7532AB;
-  --status-has-findings: #864B1F;
-  --status-concluded: #1E6641;
+  --status-not-started: #5C646E;
+  --status-exploring: #6B3FA8;
+  --status-has-findings: #A84605;
+  --status-concluded: #1C7339;
 
   /* Surfaces */
   --bg-sidebar: rgba(0, 0, 0, 0.04);
@@ -202,20 +269,32 @@
   --scrollbar-thumb-hover: rgba(0, 0, 0, 0.28);
 
   /* Theme tints — alpha over the accent above */
-  --tint-primary: rgba(153, 54, 44, 0.10);
-  --tint-primary-hover: rgba(153, 54, 44, 0.18);
-  --tint-primary-border: rgba(153, 54, 44, 0.30);
-  --tint-danger-border: rgba(164, 38, 50, 0.22);
-  --tint-danger-hover: rgba(164, 38, 50, 0.10);
-  --tint-success-border: rgba(30, 102, 65, 0.30);
-  --tint-success-bg: rgba(30, 102, 65, 0.10);
-  --tint-info-bg: rgba(33, 93, 122, 0.10);
-  --tint-info-border: rgba(33, 93, 122, 0.22);
-  --tint-info-hover: rgba(33, 93, 122, 0.16);
-  --tint-error-bg: rgba(164, 38, 50, 0.08);
-  --tint-error-border: rgba(164, 38, 50, 0.16);
-  --tint-warning-bg: rgba(134, 75, 31, 0.07);
-  --tint-warning-border: rgba(134, 75, 31, 0.30);
+  --tint-primary: rgba(35, 86, 196, 0.10);
+  --tint-primary-hover: rgba(35, 86, 196, 0.18);
+  --tint-primary-border: rgba(35, 86, 196, 0.30);
+  --tint-danger-border: rgba(191, 33, 41, 0.22);
+  --tint-danger-hover: rgba(191, 33, 41, 0.10);
+  --tint-success-border: rgba(28, 115, 57, 0.30);
+  --tint-success-bg: rgba(28, 115, 57, 0.10);
+  --tint-info-bg: rgba(35, 86, 196, 0.10);
+  --tint-info-border: rgba(35, 86, 196, 0.22);
+  --tint-info-hover: rgba(35, 86, 196, 0.16);
+  --tint-error-bg: rgba(191, 33, 41, 0.08);
+  --tint-error-border: rgba(191, 33, 41, 0.16);
+  --tint-warning-bg: rgba(168, 70, 5, 0.07);
+  --tint-warning-border: rgba(168, 70, 5, 0.30);
+
+  /* Relation lines (Workbench): colour + line style, so the shape still
+     carries the meaning without colour. Chalk by night, marker by day. */
+  --rel-connects: #24282D;
+  --rel-evidenced: #1C7339;
+  --rel-tension: #A84605;
+  --rel-contradicts: #BF2129;
+  --rel-instance: #2356C4;
+
+  /* The board under every screen */
+  --board-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.5 0 0 0 0 0.56 0 0 0 1.2 -0.55'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23d)' opacity='0.05'/%3E%3C/svg%3E");
+  --line-opacity: 0.85;
 }
 
 * {
@@ -230,7 +309,10 @@ html, body, #root {
 
 body {
   font-family: var(--font-sans);
-  background: var(--bg-root);
+  /* The board: chalk dust by night, faint smudges by day. Fixed so it reads
+     as the surface under the page, not something scrolling past. */
+  background: var(--board-texture), var(--bg-root);
+  background-attachment: fixed;
   color: var(--text-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -285,8 +367,10 @@ body {
 }
 
 .sidebar-brand-title {
-  font-size: 15px;
+  font-family: var(--font-hand);
+  font-size: 26px;
   font-weight: 400;
+  line-height: 1.1;
   color: var(--text-heading);
 }
 
@@ -2298,8 +2382,8 @@ body {
 }
 
 .excerpt-quote {
-  font-size: 13px;
-  font-style: italic;
+  font-family: var(--font-quote);
+  font-size: 14px;
   color: var(--text-secondary);
   line-height: 1.6;
   padding-left: 12px;
@@ -2560,9 +2644,8 @@ body {
   border: none;
   border-left: 3px solid var(--tint-primary-border);
   padding: 0 0 0 10px;
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-style: italic;
+  font-family: var(--font-quote);
+  font-size: 13.5px;
   line-height: 1.55;
   color: var(--text-secondary);
   text-align: left;
@@ -6547,4 +6630,56 @@ textarea.text-input:focus {
 
 .hypothesis-row .connection-list {
   margin-top: 8px;
+}
+
+/* ── Drawn lines (Workbench) ─────────────────────────────────────────────────
+   Relation = colour + shape. The path's shape (wavy, zigzag) comes from
+   DrawnLine.tsx; weight, dashes and the chalk/marker texture come from here. */
+.drawn-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+  opacity: var(--line-opacity);
+  filter: url(#tn-chalk);
+}
+
+[data-theme='light'] .drawn-line {
+  stroke-width: 4;
+  filter: url(#tn-marker);
+}
+
+.drawn-line--connects_to { stroke: var(--rel-connects); }
+.drawn-line--evidenced_by { stroke: var(--rel-evidenced); stroke-width: 5.5; }
+[data-theme='light'] .drawn-line--evidenced_by { stroke-width: 6.5; }
+.drawn-line--tension_with { stroke: var(--rel-tension); }
+.drawn-line--contradicts { stroke: var(--rel-contradicts); }
+.drawn-line--instance_of {
+  stroke: var(--rel-instance);
+  stroke-width: 5;
+  stroke-dasharray: 16 11;
+  stroke-linecap: butt;
+}
+[data-theme='light'] .drawn-line--instance_of { stroke-width: 5.5; }
+
+/* Draw-in: a mask stroked along the same path, revealed end to end. */
+.drawn-line-reveal {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 24;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawn-line-in 700ms var(--ease-default) forwards;
+}
+
+@keyframes drawn-line-in {
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawn-line-reveal {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
 }

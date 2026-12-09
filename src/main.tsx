@@ -1,6 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SessionProvider } from './hooks/useSession'
+// Source Serif 4 for quotes from papers: Latin + Latin Extended only, so
+// Spanish and Romanian diacritics render without shipping every script.
+import '@fontsource/source-serif-4/latin-400.css'
+import '@fontsource/source-serif-4/latin-ext-400.css'
+import '@fontsource/source-serif-4/latin-600.css'
+import '@fontsource/source-serif-4/latin-ext-600.css'
 import './index.css'
 import App from './App.tsx'
 
