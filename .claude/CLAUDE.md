@@ -356,6 +356,7 @@ Views are controlled via the `View` union type in `types/index.ts` and routed in
 - `PATCH ?articleId=` takes `gist` (+ `gistProvenance`, default `nae`; null clears). `PATCH ?excerptId=` takes `reaction` (null clears) and `provenance` (Kenning's "words later" sends comment + `nae`). `POST` excerpts accept `reaction`.
 - `POST ?action=add-article` is quick-add: `{ input: DOI or link, title?, status? }`, looked up like `journal_add_article`, default status `done`, an existing paper (same DOI or title, any project) returned instead of duplicated.
 - `GET ?articleId=` keeps its `{id, quote, comment, page}` excerpt shape on purpose (Marginalia's contract).
+- The chat path (MCP): `journal_add_article` / `journal_update_article` take `gist` + a required `gistProvenance` (`coru` = Nae okayed Coru's draft, `nae` = she reworded it); `journal_get_library` lists gists. Tool text says never to save a gist or comment Nae hasn't okayed.
 
 ### Chrome Extension
 - Manifest V3, lives in `extension/` directory.

@@ -132,9 +132,14 @@ if (runWrites) {
   const created = await call('journal_add_article', {
     title: 'smoke-mcp temporary article — safe to delete',
     authors: ['scripts/smoke-mcp.mts'],
+    gist: 'Created with a gist.',
+    gistProvenance: 'nae',
   });
   const articleId = created.structuredContent.articleId;
   console.log('\njournal_add_article ->', articleId);
+  const relNew = await sql`SELECT gist, gist_provenance FROM library_articles WHERE client_id = ${articleId}`;
+  console.log('journal_add_article stores a gist with its origin:',
+    relNew[0]?.gist === 'Created with a gist.' && relNew[0]?.gist_provenance === 'nae');
 
   try {
     const ex = await call('journal_add_excerpt', {
@@ -194,6 +199,25 @@ if (runWrites) {
     await call('journal_update_excerpt', { articleId, excerptId: exId, provenance: null });
     const relCleared = await sql`SELECT provenance FROM excerpts WHERE client_id = ${exId}`;
     console.log('excerpt origin cleared with null:', relCleared[0]?.provenance === null);
+
+    // The gist (Reading Memory 8/8): needs its origin, is stored with it,
+    // shows in the library list, and clears both with null.
+    const noOrigin = await call('journal_update_article', { id: articleId, gist: 'smoke gist' });
+    console.log('gist without gistProvenance is refused:', noOrigin.isError === true);
+    const setG = await call('journal_update_article', {
+      id: articleId, gist: '  It argues smoke tests catch drift.  ', gistProvenance: 'coru',
+    });
+    const relG = await sql`SELECT gist, gist_provenance FROM library_articles WHERE client_id = ${articleId}`;
+    console.log('gist set, trimmed and stored with its origin:',
+      setG.isError !== true && relG[0]?.gist === 'It argues smoke tests catch drift.' &&
+        relG[0]?.gist_provenance === 'coru');
+    const listed = (await call('journal_get_library')).structuredContent.library
+      .find((x: any) => x.id === articleId);
+    console.log('gist shows in journal_get_library:',
+      listed?.gist === 'It argues smoke tests catch drift.' && listed?.gistProvenance === 'coru');
+    await call('journal_update_article', { id: articleId, gist: null });
+    const relGc = await sql`SELECT gist, gist_provenance FROM library_articles WHERE client_id = ${articleId}`;
+    console.log('gist and origin cleared with null:', relGc[0]?.gist === null && relGc[0]?.gist_provenance === null);
 
     // lastModified parity is what stops api/data.ts GET falling back to the blob.
     const parity = await sql`

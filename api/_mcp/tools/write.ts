@@ -46,11 +46,40 @@ const QUESTION_FIELD = {
 } as const;
 
 const PROVENANCE = z.enum(['nae', 'coru', 'convergent', 'external']);
+
+/** Matches GIST_MAX in api/excerpts.ts: a sentence or two, not a summary. */
+const GIST_MAX = 1000;
+const GIST_FIELD =
+  'What the paper argued, in a sentence or two, in Nae\'s own framing: the thing she will want ' +
+  'to remember months from now. Not the abstract and not a summary. NEVER set a gist Nae has ' +
+  'not okayed in this conversation: draft it in chat, let her approve or reword it, then save ' +
+  'the version she agreed to.';
+const GIST_ORIGIN =
+  "Required with a gist. Who the gist's wording came from: 'coru' when Nae okayed your draft " +
+  "as written, 'nae' when she wrote or reworded it, 'convergent' when you both landed on it.";
+
+/**
+ * A gist as the tools store it: trimmed, within GIST_MAX, and always with an
+ * origin, because the reader shows who the words came from. Returns an error
+ * message instead when the input cannot be saved.
+ */
+const checkGist = (
+  gist: string,
+  gistProvenance: z.infer<typeof PROVENANCE> | undefined,
+): { gist: string; gistProvenance: z.infer<typeof PROVENANCE> } | string => {
+  const trimmed = gist.trim();
+  if (!trimmed) return 'gist is empty. To clear a gist, pass null to journal_update_article.';
+  if (trimmed.length > GIST_MAX) return `gist is limited to ${GIST_MAX} characters: a sentence or two.`;
+  if (!gistProvenance) return "gistProvenance is required with a gist: 'coru' if Nae okayed your draft, 'nae' if she reworded it.";
+  return { gist: trimmed, gistProvenance };
+};
 const EXCERPT_ORIGIN =
   "Who the COMMENT came from — not who typed it: 'nae', 'coru', 'convergent' (both, independently) " +
   "or 'external'. When unset the app shows Nae, except for excerpts added through the MCP, which " +
   'show "Origin not recorded" — so set it when you add a comment that is your idea or that Nae ' +
-  'kept from your suggestion.';
+  'kept from your suggestion. NEVER set a comment Nae has not okayed in this conversation: ' +
+  "it is her margin note. When you helped her find the words, use 'coru' if she kept your " +
+  "wording and 'nae' if she changed it.";
 
 /**
  * Theme icons the app can draw — mirrors iconOptions in ManageThemesView.
@@ -131,13 +160,21 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
               'for a one-word judgement that would otherwise end up in the abstract.',
           ),
         isOpenAccess: z.boolean().default(false).describe('Whether the article is open access'),
+        gist: z.string().optional().describe(GIST_FIELD),
+        gistProvenance: PROVENANCE.optional().describe(GIST_ORIGIN),
       }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
       },
     },
-    async ({ title, authors, year, journal, doi, url, abstract, status, keySource, tags, isOpenAccess }) => {
+    async ({ title, authors, year, journal, doi, url, abstract, status, keySource, tags, isOpenAccess, gist, gistProvenance }) => {
+      if (gistProvenance !== undefined && gist === undefined) {
+        return err('gistProvenance was sent without a gist.');
+      }
+      const checkedGist = gist === undefined ? null : checkGist(gist, gistProvenance);
+      if (typeof checkedGist === 'string') return err(checkedGist);
+
       const given: ArticleMetadata = {
         authors: authors ?? [],
         year: year ?? null,
@@ -202,6 +239,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
         ...(keySource ? { keySource: true as const } : {}),
         tags: finalTags,
         aiSummary: null,
+        ...(checkedGist ?? {}),
         source: match ? match.provider : ('manual' as const),
         ...openAlexIdField(match),
         savedAt: now,
@@ -229,7 +267,8 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
 
       return ok(
         project,
-        `Added article "${title}" (ID: ${article.id}) to library with status "${status}".\n\n` +
+        `Added article "${title}" (ID: ${article.id}) to library with status "${status}"` +
+          `${checkedGist ? `, with a gist from ${checkedGist.gistProvenance}` : ''}.\n\n` +
           lookupReport +
           (notes.length > 0 ? `\n\nLookup notes:\n${notes.map((n) => `- ${n}`).join('\n')}` : ''),
         {
@@ -251,7 +290,8 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
       title: 'Update Article',
       description:
         'Updates fields on an existing article. Only provided fields are changed — ' +
-        'omitted fields are left as-is. Use this to change status, fix metadata, update abstract, etc. ' +
+        'omitted fields are left as-is. Use this to change status, fix metadata, update abstract, ' +
+        'set the gist, etc. ' +
         FIELD_DISCIPLINE,
       inputSchema: z.object({
         id: z.string().describe('The article ID to update'),
@@ -293,13 +333,21 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
               'Long-form is fine here. To append instead of replacing, use journal_add_note.',
           ),
         isOpenAccess: z.boolean().optional().describe('Update open access flag'),
+        gist: z.string().nullable().optional().describe(`${GIST_FIELD} Pass null to clear it.`),
+        gistProvenance: PROVENANCE.optional().describe(GIST_ORIGIN),
       }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
       },
     },
-    async ({ id, ...updates }) => {
+    async ({ id, gist, gistProvenance, ...updates }) => {
+      if (gistProvenance !== undefined && !gist) {
+        return err('gistProvenance is only accepted alongside a non-empty gist.');
+      }
+      const checkedGist = typeof gist === 'string' ? checkGist(gist, gistProvenance) : null;
+      if (typeof checkedGist === 'string') return err(checkedGist);
+
       const data = await readData(ctx.userId);
       const project = getActiveProject(data);
       const article = project.library.find((a) => a.id === id);
@@ -307,6 +355,16 @@ export function registerWriteTools(server: McpServer, ctx: McpContext): void {
       if (!article) return notFound('Article', id, project);
 
       const changed: string[] = [];
+      // The gist and its origin travel together: both set, or both absent.
+      if (checkedGist) {
+        article.gist = checkedGist.gist;
+        article.gistProvenance = checkedGist.gistProvenance;
+        changed.push(`gist (from ${checkedGist.gistProvenance})`);
+      } else if (gist === null) {
+        delete article.gist;
+        delete article.gistProvenance;
+        changed.push('gist cleared');
+      }
       for (const [key, value] of Object.entries(updates)) {
         if (value === undefined) continue;
         if (key === 'keySource') {

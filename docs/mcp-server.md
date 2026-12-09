@@ -85,14 +85,14 @@ Because the decomposer diffs rather than rebuilds, a typical tool call now issue
 |------|-------------|------------|
 | `journal_get_themes` | List research themes and their question IDs | Read |
 | `journal_get_questions` | List research questions with status, notes, linked Library articles (`linkedSources`, what the app calls a thread's sources), the question's own reference list (`sources`), and related questions | Read |
-| `journal_get_library` | List articles with their `source` (crossref / openalex / manual) and `keySource` flag, optionally filtered by reading status, key source, source, or theme | Read |
-| `journal_get_article` | Full details of one article, including excerpts | Read |
+| `journal_get_library` | List articles with their `source` (crossref / openalex / manual), `keySource` flag and `gist` (+ `gistProvenance`), optionally filtered by reading status, key source, source, or theme | Read |
+| `journal_get_article` | Full details of one article, including excerpts (with any `reaction` stamp) and its gist | Read |
 | `journal_get_article_text` | Text of an article's uploaded PDF, page by page (optional page range; long reads stop at a page boundary and say where to continue) | Read |
 | `journal_search` | Full-text search across questions (with notes and sources), articles, thoughts and studies; every word must match somewhere on an item, ignoring case, diacritics and hyphens; ranked best match first | Read |
 | `journal_discover` | Search OpenAlex for new papers (same as the app's Find Papers), with optional open-access and year-range filters; flags DOIs already in the library. Never saves — use `journal_add_article` | Read |
 | `journal_citation_trail` | Walk a saved article's citation graph in OpenAlex — references (most-cited first) and/or cited-by (most-cited or newest) — flagging papers already in the library | Read |
-| `journal_add_article` | Create a library article; looks it up in OpenAlex/Crossref first and fills only empty fields, or tags it `unverified-metadata` | Write |
-| `journal_update_article` | Update fields on an existing article | Write |
+| `journal_add_article` | Create a library article; looks it up in OpenAlex/Crossref first and fills only empty fields, or tags it `unverified-metadata`. Optional `gist` (needs `gistProvenance`) | Write |
+| `journal_update_article` | Update fields on an existing article, including the `gist` (needs `gistProvenance`; `null` clears both). Only a gist Nae has okayed | Write |
 | `journal_delete_article` | Permanently remove an article | Write |
 | `journal_add_excerpt` | Add a quote + comment to an article, optionally with who the comment came from (`provenance`) and the text around the quote (`contextBefore`, `contextAfter`) | Write |
 | `journal_update_excerpt` | Edit an excerpt's comment, quote, page or origin (`provenance`; `null` clears it back to the default) | Write |

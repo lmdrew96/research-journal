@@ -24,7 +24,9 @@ export function registerLibraryTools(server: McpServer, ctx: McpContext): void {
         'provider) or manual (typed in) — and is null for an article saved before it was ' +
         'recorded. `keySource` is true for key sources, which is separate from reading status. ' +
         'Supports optional filtering by reading status (to-read, reading, done), by key source, ' +
-        'by source, and by theme ID (returns only articles linked to questions in that theme).',
+        'by source, and by theme ID (returns only articles linked to questions in that theme). ' +
+        "`gist` is what Nae remembers the paper arguing, in her framing (null when there isn't " +
+        'one yet), with `gistProvenance` saying whose words it is.',
       inputSchema: z.object({
         status: z
           .enum(['to-read', 'reading', 'done'])
@@ -87,6 +89,8 @@ export function registerLibraryTools(server: McpServer, ctx: McpContext): void {
         keySource: a.keySource === true,
         source: a.source ?? null,
         excerptCount: a.excerpts.length,
+        gist: a.gist ?? null,
+        gistProvenance: a.gist ? (a.gistProvenance ?? null) : null,
       }));
 
       return ok(project, JSON.stringify(summary, null, 2), { library: summary });
@@ -100,7 +104,10 @@ export function registerLibraryTools(server: McpServer, ctx: McpContext): void {
       title: 'Get Article Details',
       description:
         'Returns full details of a single article by ID, including all excerpts, ' +
-        'notes, linked questions, AI summary, and metadata.',
+        'notes, linked questions, AI summary, gist, and metadata. An excerpt may carry a ' +
+        "`reaction` stamp (surprised, doubt, connects, me, thesis, yes): Nae's quick mark on a " +
+        'highlight. A stamp with no comment is a reaction she has not put into words yet; you can ' +
+        'ask her about it, and save words only once she okays them (journal_update_excerpt).',
       inputSchema: z.object({
         id: z.string().describe('The article ID'),
       }),

@@ -2,6 +2,10 @@
 
 What changed in each version of ThreadNotes, newest first. Patch versions are fixes, minor versions are new features.
 
+## v0.91.0 — 2026-12-09
+
+Coru can now save a source's gist from a chat (only once you've okayed the wording), and sees your reaction stamps, so it can ask about a highlight you marked but haven't put into words.
+
 ## v0.90.0 — 2026-12-09
 
 Sources can now carry a gist (what they argued, in a sentence or two), and highlights can carry a reaction stamp. Both are groundwork for remembering what you read in Kenning, which can now read your sources from every project, add one from a DOI or link, and save the words you find later for a highlight.
